@@ -1,13 +1,12 @@
 import {
-  EarthquakeData,
-  RecentEarthquake,
   formatDateTime,
   getGoogleMapsUrl,
   getMagnitudeMeta,
   getShakemapUrl,
   isTsunamiWarning,
   splitDepthValue,
-} from '../types/earthquake';
+} from '../types/earthquake.ts';
+import type { EarthquakeData, RecentEarthquake } from '../types/earthquake.ts';
 
 export type BlogCategory = 'Gempa Terkini' | 'Gempa M≥5.0' | 'Gempa Dirasakan';
 

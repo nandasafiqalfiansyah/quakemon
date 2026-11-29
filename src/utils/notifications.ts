@@ -1,4 +1,5 @@
-import { WeatherData, getWmoInfo } from '../types/weather';
+import { getWmoInfo } from '../types/weather.ts';
+import type { WeatherData } from '../types/weather.ts';
 
 export interface NotificationPrefs {
   feltQuake: boolean;

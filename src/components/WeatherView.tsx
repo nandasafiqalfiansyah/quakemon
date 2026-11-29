@@ -67,12 +67,12 @@ function WeatherGlyph({
 
 function WeatherSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse" aria-label="Memuat data cuaca">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between gap-8">
+    <div className="w-full min-w-0 space-y-5 sm:space-y-6 animate-pulse" aria-label="Memuat data cuaca">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch min-w-0">
+        <div className="lg:col-span-7 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 lg:p-8 flex flex-col justify-between gap-6 sm:gap-8">
           <div className="space-y-5">
             <div className="h-4 w-44 bg-slate-200 dark:bg-slate-800 rounded" />
-            <div className="flex items-center gap-6">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
               <div className="h-14 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
               <div className="space-y-2">
                 <div className="h-5 w-36 bg-slate-200 dark:bg-slate-800 rounded" />
@@ -80,7 +80,7 @@ function WeatherSkeleton() {
               </div>
             </div>
           </div>
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-6 grid grid-cols-2 sm:grid-cols-4 gap-5">
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-5 sm:pt-6 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-5">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="space-y-2">
                 <div className="h-3.5 w-16 bg-slate-100 dark:bg-slate-800/80 rounded" />
@@ -89,16 +89,16 @@ function WeatherSkeleton() {
             ))}
           </div>
         </div>
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 space-y-4">
           <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800 rounded" />
           {Array.from({ length: 5 }).map((_, i) => (
             <div key={i} className="h-9 w-full bg-slate-100 dark:bg-slate-800/70 rounded" />
           ))}
         </div>
       </div>
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+      <div className="w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
         <div className="h-4 w-40 bg-slate-200 dark:bg-slate-800 rounded mb-4" />
-        <div className="grid grid-cols-4 sm:grid-cols-6 gap-3">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div key={i} className="h-20 bg-slate-100 dark:bg-slate-800/70 rounded-lg" />
           ))}
@@ -262,12 +262,12 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
   const currentInfo = weather ? getWmoInfo(weather.current.weatherCode) : null;
 
   return (
-    <section aria-label="Prakiraan Cuaca" className="space-y-6">
+    <section aria-label="Prakiraan Cuaca" className="w-full min-w-0 space-y-5 sm:space-y-6">
       {/* Location Selector Bar */}
-      <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="space-y-3 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           {/* City Search Input */}
-          <div ref={searchContainerRef} className="relative flex-1 sm:max-w-sm">
+          <div ref={searchContainerRef} className="relative w-full sm:flex-1 sm:max-w-sm min-w-0">
             <Search
               className="h-4 w-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
@@ -281,7 +281,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari kota di Indonesia..."
               aria-label="Cari kota untuk melihat cuaca"
-              className="w-full pl-9 pr-8 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-slate-600 transition-colors"
+              className="w-full pl-9 pr-8 py-2.5 sm:py-2 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-slate-400 dark:focus:border-slate-600 transition-colors"
             />
             {searchQuery && (
               <button
@@ -292,7 +292,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                   setDropdownOpen(false);
                 }}
                 aria-label="Hapus pencarian kota"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -300,7 +300,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
 
             {/* Autocomplete Dropdown */}
             {dropdownOpen && (searchResults.length > 0 || isSearching) && (
-              <div className="absolute z-30 left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden">
+              <div className="absolute z-30 left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg overflow-hidden max-h-72 overflow-y-auto">
                 {isSearching ? (
                   <div className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                     Mencari kota...
@@ -312,7 +312,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSelectCity(city)}
-                          className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors flex items-baseline justify-between gap-3"
+                          className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors flex items-baseline justify-between gap-3 min-w-0"
                         >
                           <span className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
                             {city.name}
@@ -334,41 +334,46 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
             type="button"
             onClick={handleUseMyLocation}
             disabled={locatingGps}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-medium bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2.5 sm:py-2 text-xs font-medium bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-lg transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
           >
             <LocateFixed className={`h-3.5 w-3.5 ${locatingGps ? 'animate-spin' : ''}`} />
             <span>{locatingGps ? 'Mendeteksi...' : 'Lokasi Saya'}</span>
           </button>
         </div>
 
-        {/* Quiet Quick-City Selector (clean unboxed text links with separators) */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-          <span className="text-slate-400 dark:text-slate-500">Kota cepat:</span>
-          {PRESET_CITIES.map((city, index) => {
-            const isSelected =
-              selectedLocation.name === city.name &&
-              Math.abs(selectedLocation.latitude - city.latitude) < 0.05;
-            return (
-              <React.Fragment key={city.name}>
-                {index > 0 && (
-                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-                    ·
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleSelectCity(city)}
-                  className={`transition-colors whitespace-nowrap ${
-                    isSelected
-                      ? 'font-semibold text-slate-950 dark:text-white underline underline-offset-4'
-                      : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  {city.name}
-                </button>
-              </React.Fragment>
-            );
-          })}
+        {/* Responsive Quick-City Selector (horizontal scroll on mobile, unboxed wrap on sm+) */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 text-xs min-w-0">
+          <span className="text-slate-400 dark:text-slate-500 shrink-0">Kota cepat:</span>
+          <div className="flex items-center gap-1.5 sm:gap-x-3 sm:gap-y-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap pb-1 sm:pb-0 min-w-0">
+            {PRESET_CITIES.map((city, index) => {
+              const isSelected =
+                selectedLocation.name === city.name &&
+                Math.abs(selectedLocation.latitude - city.latitude) < 0.05;
+              return (
+                <React.Fragment key={city.name}>
+                  {index > 0 && (
+                    <span
+                      className="hidden sm:inline text-slate-300 dark:text-slate-700"
+                      aria-hidden="true"
+                    >
+                      ·
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCity(city)}
+                    className={`transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 rounded-md border sm:border-0 sm:px-0 sm:py-0 sm:rounded-none ${
+                      isSelected
+                        ? 'font-semibold bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100 sm:bg-transparent sm:dark:bg-transparent sm:text-slate-950 sm:dark:text-white sm:underline sm:underline-offset-4'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white sm:bg-transparent sm:dark:bg-transparent'
+                    }`}
+                  >
+                    {city.name}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </div>
         </div>
 
         {gpsError && (
@@ -394,10 +399,10 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
       ) : weather && currentInfo ? (
         <>
           {/* Balanced 2-Column Split: Current Conditions + 5-Day Forecast */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch min-w-0">
             {/* Left: Current Weather Readout */}
-            <article className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 flex flex-col justify-between">
-              <div>
+            <article className="lg:col-span-7 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 lg:p-8 flex flex-col justify-between">
+              <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <span>Cuaca Saat Ini</span>
                   <span aria-hidden="true">·</span>
@@ -406,7 +411,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                   </span>
                 </div>
 
-                <h1 className="mt-2 text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-50 tracking-tight text-balance">
+                <h1 className="mt-2 text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-50 tracking-tight text-balance break-words">
                   {weather.location.name}
                   {weather.location.admin1 ? (
                     <span className="font-normal text-slate-500 dark:text-slate-400">
@@ -415,9 +420,9 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                   ) : null}
                 </h1>
 
-                {/* Dominant Temperature + Condition */}
-                <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4">
-                  <div className="flex items-start gap-1">
+                {/* Dominant Temperature + Condition (stacked cleanly on mobile, side-by-side on sm+) */}
+                <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8">
+                  <div className="flex items-start gap-1 shrink-0">
                     <span className="font-mono tabular-nums text-5xl sm:text-6xl font-semibold tracking-tight leading-none text-slate-950 dark:text-white">
                       {weather.current.temperature}
                     </span>
@@ -426,14 +431,14 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="border-l border-slate-200 dark:border-slate-800 pl-6 flex items-center gap-3.5">
+                  <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 sm:pt-0 sm:border-t-0 sm:border-l sm:border-slate-200 sm:dark:border-slate-800 sm:pl-6 flex items-center gap-3.5 min-w-0">
                     <WeatherGlyph
                       kind={currentInfo.icon}
                       isDay={weather.current.isDay}
                       className="h-9 w-9 shrink-0"
                     />
-                    <div>
-                      <p className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {currentInfo.label}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums mt-0.5">
@@ -446,8 +451,8 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
               </div>
 
               {/* Structured Meteorology Metrics */}
-              <dl className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-5">
-                <div>
+              <dl className="mt-6 sm:mt-8 pt-5 sm:pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
+                <div className="min-w-0">
                   <dt className="text-xs text-slate-500 dark:text-slate-400">Kelembapan</dt>
                   <dd className="mt-1 font-mono tabular-nums text-base font-semibold text-slate-900 dark:text-slate-100">
                     {weather.current.humidity}
@@ -455,18 +460,18 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                   </dd>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-slate-500 dark:text-slate-400">Angin</dt>
                   <dd className="mt-1 font-mono tabular-nums text-base font-semibold text-slate-900 dark:text-slate-100">
                     {weather.current.windSpeed}
                     <span className="text-xs font-normal text-slate-400 ml-1">km/j</span>
                   </dd>
-                  <dd className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <dd className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                     {getWindCompass(weather.current.windDirection)}
                   </dd>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-slate-500 dark:text-slate-400">Curah Hujan</dt>
                   <dd className="mt-1 font-mono tabular-nums text-base font-semibold text-slate-900 dark:text-slate-100">
                     {weather.current.precipitation}
@@ -474,7 +479,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                   </dd>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-slate-500 dark:text-slate-400">Tekanan</dt>
                   <dd className="mt-1 font-mono tabular-nums text-base font-semibold text-slate-900 dark:text-slate-100">
                     {weather.current.pressure}
@@ -485,8 +490,8 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
             </article>
 
             {/* Right: 5-Day Forecast */}
-            <aside className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <aside className="lg:col-span-5 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Prakiraan 5 Hari
                 </h2>
@@ -501,10 +506,10 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                   return (
                     <li
                       key={day.date}
-                      className="px-5 py-3.5 flex items-center justify-between gap-3 text-sm"
+                      className="px-4 sm:px-5 py-3 sm:py-3.5 grid grid-cols-[4.5rem_1fr_auto] sm:grid-cols-[5.5rem_1fr_auto] items-center gap-2.5 sm:gap-3 text-sm"
                     >
-                      <div className="w-24 shrink-0">
-                        <p className="font-medium text-slate-900 dark:text-slate-100 leading-tight">
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-900 dark:text-slate-100 leading-tight truncate">
                           {day.dayLabel}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
@@ -512,21 +517,21 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
                         </p>
                       </div>
 
-                      <div className="flex-1 min-w-0 flex items-center gap-2.5">
+                      <div className="min-w-0 flex items-center gap-2">
                         <WeatherGlyph kind={dayInfo.icon} className="h-4 w-4 shrink-0" />
                         <span className="text-xs text-slate-600 dark:text-slate-300 truncate">
                           {dayInfo.label}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                      <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0 font-mono tabular-nums whitespace-nowrap">
                         {day.precipitationProbabilityMax > 0 && (
-                          <span className="inline-flex items-center gap-0.5 text-xs text-sky-600 dark:text-sky-400">
-                            <Droplets className="h-3 w-3" />
+                          <span className="inline-flex items-center gap-0.5 text-[11px] sm:text-xs text-sky-600 dark:text-sky-400">
+                            <Droplets className="h-3 w-3 shrink-0" />
                             {day.precipitationProbabilityMax}%
                           </span>
                         )}
-                        <span className="text-xs text-slate-900 dark:text-slate-100 font-medium w-14 text-right">
+                        <span className="text-xs text-slate-900 dark:text-slate-100 font-medium min-w-[3.5rem] text-right">
                           <span className="text-slate-400 dark:text-slate-500 font-normal">
                             {day.tempMin}°
                           </span>{' '}
@@ -542,24 +547,24 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
 
           {/* 12-Hour Horizontal Strip */}
           {weather.hourly.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="w-full min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Prakiraan Per Jam
                 </h2>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                   12 jam ke depan
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="w-full overflow-x-auto snap-x snap-mandatory">
                 <ul className="flex divide-x divide-slate-100 dark:divide-slate-800/80 min-w-max">
                   {weather.hourly.map((slot, idx) => {
                     const slotInfo = getWmoInfo(slot.weatherCode);
                     return (
                       <li
                         key={slot.time}
-                        className={`w-24 px-3 py-4 flex flex-col items-center text-center gap-2 ${
+                        className={`snap-start w-20 sm:w-24 px-2.5 sm:px-3 py-3.5 sm:py-4 flex flex-col items-center text-center gap-1.5 sm:gap-2 ${
                           idx === 0 ? 'bg-slate-50/80 dark:bg-slate-800/30' : ''
                         }`}
                       >

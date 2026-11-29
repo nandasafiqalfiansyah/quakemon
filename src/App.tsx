@@ -17,6 +17,7 @@ import { LatestQuakeSkeleton, LatestQuakeView } from './components/LatestQuakeVi
 import { QuakeListView } from './components/QuakeListView';
 import { WeatherView } from './components/WeatherView';
 import { BlogView } from './components/BlogView';
+import { ApiDocsView } from './components/ApiDocsView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import {
   NotificationControl,
@@ -48,7 +49,7 @@ import {
   getWmoInfo,
 } from './types/weather';
 
-type TabKey = 'latest' | 'recent' | 'felt' | 'weather' | 'blog';
+type TabKey = 'latest' | 'recent' | 'felt' | 'weather' | 'blog' | 'api';
 
 function App() {
   const [latestEarthquake, setLatestEarthquake] = useState<EarthquakeData | null>(null);
@@ -77,7 +78,8 @@ function App() {
         tabParam === 'recent' ||
         tabParam === 'felt' ||
         tabParam === 'weather' ||
-        tabParam === 'blog'
+        tabParam === 'blog' ||
+        tabParam === 'api'
       ) {
         return tabParam;
       }
@@ -361,7 +363,8 @@ function App() {
         tabParam === 'recent' ||
         tabParam === 'felt' ||
         tabParam === 'weather' ||
-        tabParam === 'blog'
+        tabParam === 'blog' ||
+        tabParam === 'api'
       ) {
         setActiveTab(tabParam);
       } else {
@@ -451,6 +454,20 @@ function App() {
       return;
     }
 
+    if (activeTab === 'api') {
+      const apiUrl = `${baseUrl}?tab=api`;
+      applySeoMeta({
+        title: 'Dokumentasi REST API & OpenAPI | Quakemon',
+        description:
+          'Dokumentasi resmi REST API Quakemon untuk mengakses data gempa BMKG TEWS, prakiraan cuaca Open-Meteo, blog gempa otomatis, dan peringatan dini.',
+        keywords: 'api gempa bmkg, api cuaca indonesia, openapi quakemon, rest api bmkg',
+        ogType: 'website',
+        canonicalUrl: apiUrl,
+        jsonLd: buildWebAppJsonLd(apiUrl),
+      });
+      return;
+    }
+
     applySeoMeta({
       title: 'Quakemon – Monitor Gempa BMKG, Cuaca & Blog Gempa Indonesia',
       description:
@@ -469,6 +486,7 @@ function App() {
     { id: 'felt', label: 'Dirasakan' },
     { id: 'weather', label: 'Cuaca' },
     { id: 'blog', label: 'Blog' },
+    { id: 'api', label: 'API' },
   ];
 
   const handleRefresh = () => {
@@ -615,10 +633,10 @@ function App() {
   const containerClass = 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen flex flex-col overflow-x-clip bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
       {/* Strict 3-Zone Top Bar */}
       <header className="sticky top-0 z-40 h-14 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
-        <div className={`${containerClass} h-full flex items-center justify-between gap-8`}>
+        <div className={`${containerClass} h-full flex items-center justify-between gap-4 sm:gap-8`}>
           {/* Zone 1: Single-line brand wordmark */}
           <button
             type="button"
@@ -631,7 +649,7 @@ function App() {
           {/* Zone 2: Clean single-line text navigation (desktop/tablet) */}
           <nav
             aria-label="Navigasi utama"
-            className="hidden sm:flex items-center gap-7 h-full"
+            className="hidden sm:flex items-center gap-5 md:gap-7 h-full"
           >
             {navItems.map((item) => {
               const active = activeTab === item.id;
@@ -674,11 +692,11 @@ function App() {
       </header>
 
       {/* Main Content */}
-      <main className={`flex-1 ${containerClass} py-6 sm:py-8`}>
-        {/* Mobile Tab Switcher (non-sticky so mobile sticky cap remains minimal) */}
+      <main className={`flex-1 w-full min-w-0 ${containerClass} py-5 sm:py-8`}>
+        {/* Mobile Tab Switcher (3x2 grid for clean tap targets on 320px+ phones) */}
         <nav
           aria-label="Navigasi tampilan"
-          className="sm:hidden mb-5 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-5 gap-1"
+          className="sm:hidden mb-5 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-3 gap-1"
         >
           {navItems.map((item) => {
             const active = activeTab === item.id;
@@ -687,7 +705,7 @@ function App() {
                 key={item.id}
                 type="button"
                 onClick={() => handleTabChange(item.id)}
-                className={`py-2 px-1.5 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap truncate ${
+                className={`py-2 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
                   active
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm'
                     : 'text-slate-600 dark:text-slate-400'
@@ -700,14 +718,16 @@ function App() {
         </nav>
 
         {/* Quiet Context & Preference Strip */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-xs text-slate-500 dark:text-slate-400">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span>
               {activeTab === 'weather'
                 ? 'Prakiraan Cuaca · Open-Meteo'
                 : activeTab === 'blog'
                   ? 'Blog Otomatis · Data BMKG'
-                  : 'Data BMKG'}
+                  : activeTab === 'api'
+                    ? 'REST API · OpenAPI 3.0'
+                    : 'Data BMKG'}
             </span>
             {formattedUpdatedTime && (
               <>
@@ -797,7 +817,9 @@ function App() {
         </div>
 
         {/* Active View Content */}
-        {activeTab === 'weather' ? (
+        {activeTab === 'api' ? (
+          <ApiDocsView />
+        ) : activeTab === 'weather' ? (
           <WeatherView
             refreshSignal={weatherRefreshSignal}
             onUpdated={handleWeatherUpdated}
@@ -881,7 +903,7 @@ function App() {
         )}
 
         {/* Compact Magnitude Reference Strip (only on earthquake monitor tabs) */}
-        {activeTab !== 'weather' && activeTab !== 'blog' && (
+        {activeTab !== 'weather' && activeTab !== 'blog' && activeTab !== 'api' && (
           <section
             aria-label="Klasifikasi Magnitudo"
             className="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
