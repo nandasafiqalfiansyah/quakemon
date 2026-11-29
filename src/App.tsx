@@ -4,8 +4,7 @@ import {
   WifiOff,
   Moon,
   Sun,
-  Bell,
-  BellOff,
+  Clock,
   ExternalLink,
 } from 'lucide-react';
 import {
@@ -18,6 +17,11 @@ import { LatestQuakeSkeleton, LatestQuakeView } from './components/LatestQuakeVi
 import { QuakeListView } from './components/QuakeListView';
 import { WeatherView } from './components/WeatherView';
 import { BlogView } from './components/BlogView';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import {
+  NotificationControl,
+  NotificationToastStack,
+} from './components/NotificationCenter';
 import { generateBmkgBlogArticles } from './utils/seoBlog';
 import {
   applySeoMeta,
@@ -25,6 +29,24 @@ import {
   buildBlogIndexJsonLd,
   buildWebAppJsonLd,
 } from './utils/seoMeta';
+import {
+  AppToast,
+  BrowserNotifPermission,
+  NotificationPrefs,
+  dispatchSystemNotification,
+  evaluateWeatherAlert,
+  getBrowserPermission,
+  loadNotificationPrefs,
+  requestBrowserPermission,
+  saveNotificationPrefs,
+} from './utils/notifications';
+import {
+  PRESET_CITIES,
+  WeatherData,
+  WeatherLocation,
+  fetchWeatherForecast,
+  getWmoInfo,
+} from './types/weather';
 
 type TabKey = 'latest' | 'recent' | 'felt' | 'weather' | 'blog';
 
@@ -78,9 +100,44 @@ function App() {
   const [hasNewData, setHasNewData] = useState(false);
   const [weatherRefreshSignal, setWeatherRefreshSignal] = useState(0);
   const [weatherUpdatedAt, setWeatherUpdatedAt] = useState<Date | null>(null);
+  const [latestWeather, setLatestWeather] = useState<WeatherData | null>(null);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(() => loadNotificationPrefs());
+  const [notifPermission, setNotifPermission] = useState<BrowserNotifPermission>(() =>
+    getBrowserPermission()
+  );
+  const [toasts, setToasts] = useState<AppToast[]>([]);
 
   const lastDataHashRef = useRef<string>('');
+  const lastFeltDateTimeRef = useRef<string>('');
+  const lastWeatherAlertKeyRef = useRef<string>('');
+  const notifPrefsRef = useRef<NotificationPrefs>(notifPrefs);
   const hasLoadedOnceRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    notifPrefsRef.current = notifPrefs;
+    saveNotificationPrefs(notifPrefs);
+  }, [notifPrefs]);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushAlert = useCallback(
+    (category: 'quake' | 'weather', title: string, body: string, tag?: string) => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const timeLabel = new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setToasts((prev) => [{ id, category, title, body, timeLabel }, ...prev].slice(0, 3));
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, 7000);
+
+      void dispatchSystemNotification(title, body, tag);
+    },
+    []
+  );
 
   const isEffectiveDark = activeTab === 'blog' ? blogDarkMode : darkMode;
 
@@ -157,15 +214,36 @@ function App() {
       const newFelt = feltResult.status === 'fulfilled' ? feltResult.value : [];
 
       const newHash = generateDataHash(parsedLatest, newRecent, newFelt);
+      const newestFelt = newFelt[0];
+
       if (lastDataHashRef.current && newHash !== lastDataHashRef.current && silent) {
         setHasNewData(true);
-        if (parsedLatest && parseFloat(parsedLatest.Magnitude) >= 6.0) {
-          if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification('Gempa Kuat Terdeteksi', {
-              body: `M ${parsedLatest.Magnitude} — ${parsedLatest.Wilayah}`,
-            });
+
+        if (notifPrefsRef.current.feltQuake) {
+          if (
+            newestFelt &&
+            lastFeltDateTimeRef.current &&
+            newestFelt.DateTime !== lastFeltDateTimeRef.current
+          ) {
+            pushAlert(
+              'quake',
+              `Gempa Dirasakan · M ${newestFelt.Magnitude}`,
+              `${newestFelt.Wilayah}${newestFelt.Dirasakan ? ` (${newestFelt.Dirasakan})` : ''}`,
+              `felt-${newestFelt.DateTime}`
+            );
+          } else if (parsedLatest && parseFloat(parsedLatest.Magnitude) >= 5.0) {
+            pushAlert(
+              'quake',
+              `Gempa Terbaru · M ${parsedLatest.Magnitude}`,
+              `${parsedLatest.Wilayah} · ${parsedLatest.Potensi}`,
+              `latest-${parsedLatest.DateTime}`
+            );
           }
         }
+      }
+
+      if (newestFelt?.DateTime) {
+        lastFeltDateTimeRef.current = newestFelt.DateTime;
       }
 
       if (parsedLatest) {
@@ -196,7 +274,7 @@ function App() {
         setIsRefreshing(false);
       }
     }
-  }, []);
+  }, [pushAlert]);
 
   useEffect(() => {
     fetchAllEarthquakeData(false);
@@ -405,6 +483,126 @@ function App() {
     setWeatherUpdatedAt(date);
   }, []);
 
+  const handleWeatherLoaded = useCallback(
+    (data: WeatherData) => {
+      setLatestWeather(data);
+      if (!notifPrefsRef.current.weather) return;
+      const alert = evaluateWeatherAlert(data);
+      if (alert && alert.key !== lastWeatherAlertKeyRef.current) {
+        lastWeatherAlertKeyRef.current = alert.key;
+        pushAlert('weather', alert.title, alert.body, alert.key);
+      }
+    },
+    [pushAlert]
+  );
+
+  // Quiet background weather check every 10 minutes when weather alerts are enabled
+  useEffect(() => {
+    if (!notifPrefs.weather) return;
+
+    const getSavedLocation = (): WeatherLocation => {
+      try {
+        const saved = localStorage.getItem('quakemon_weather_location');
+        if (saved) {
+          const parsed = JSON.parse(saved) as WeatherLocation;
+          if (typeof parsed.latitude === 'number' && typeof parsed.longitude === 'number') {
+            return parsed;
+          }
+        }
+      } catch {
+        // Fallback to Jakarta
+      }
+      return PRESET_CITIES[0];
+    };
+
+    const pollWeather = async () => {
+      try {
+        const data = await fetchWeatherForecast(getSavedLocation());
+        setLatestWeather(data);
+        const alert = evaluateWeatherAlert(data);
+        if (alert && alert.key !== lastWeatherAlertKeyRef.current) {
+          lastWeatherAlertKeyRef.current = alert.key;
+          pushAlert('weather', alert.title, alert.body, alert.key);
+        }
+      } catch {
+        // Ignore silent background weather errors
+      }
+    };
+
+    const interval = setInterval(pollWeather, 10 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [notifPrefs.weather, pushAlert]);
+
+  const handleRequestNotifPermission = useCallback(async () => {
+    const result = await requestBrowserPermission();
+    setNotifPermission(result);
+  }, []);
+
+  const handleTestQuakeNotification = useCallback(() => {
+    const sample = feltEarthquakes[0];
+    if (sample) {
+      pushAlert(
+        'quake',
+        `Gempa Dirasakan · M ${sample.Magnitude}`,
+        `${sample.Wilayah}${sample.Dirasakan ? ` · Dirasakan: ${sample.Dirasakan}` : ''}`,
+        'test-quake'
+      );
+      return;
+    }
+    if (latestEarthquake) {
+      pushAlert(
+        'quake',
+        `Gempa Terbaru · M ${latestEarthquake.Magnitude}`,
+        `${latestEarthquake.Wilayah} (${latestEarthquake.Kedalaman})`,
+        'test-quake'
+      );
+      return;
+    }
+    pushAlert(
+      'quake',
+      'Notifikasi Gempa Aktif',
+      'Anda akan menerima peringatan saat BMKG melaporkan gempa dirasakan terbaru.',
+      'test-quake'
+    );
+  }, [feltEarthquakes, latestEarthquake, pushAlert]);
+
+  const handleTestWeatherNotification = useCallback(async () => {
+    let weatherSample = latestWeather;
+    if (!weatherSample) {
+      try {
+        const saved = localStorage.getItem('quakemon_weather_location');
+        const loc: WeatherLocation = saved ? JSON.parse(saved) : PRESET_CITIES[0];
+        weatherSample = await fetchWeatherForecast(loc);
+        setLatestWeather(weatherSample);
+      } catch {
+        // Fallback below
+      }
+    }
+
+    if (weatherSample) {
+      const alert = evaluateWeatherAlert(weatherSample);
+      if (alert) {
+        pushAlert('weather', alert.title, alert.body, 'test-weather');
+        return;
+      }
+      const info = getWmoInfo(weatherSample.current.weatherCode);
+      pushAlert(
+        'weather',
+        `Info Cuaca · ${weatherSample.location.name}`,
+        `Saat ini ${info.label}, suhu ${weatherSample.current.temperature}°C, kelembapan ${weatherSample.current.humidity}%.`,
+        'test-weather'
+      );
+      return;
+    }
+
+    pushAlert(
+      'weather',
+      'Notifikasi Cuaca Aktif',
+      'Anda akan diberi tahu saat ada hujan lebat, badai petir, atau peluang hujan tinggi.',
+      'test-weather'
+    );
+  }, [latestWeather, pushAlert]);
+
   const activeUpdatedDate = activeTab === 'weather' ? weatherUpdatedAt : lastUpdated;
   const formattedUpdatedTime = activeUpdatedDate
     ? activeUpdatedDate.toLocaleTimeString('id-ID', {
@@ -414,10 +612,7 @@ function App() {
       })
     : null;
 
-  const containerClass =
-    activeTab === 'blog'
-      ? 'w-full px-4 sm:px-8 lg:px-12'
-      : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8';
+  const containerClass = 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8';
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
@@ -545,7 +740,20 @@ function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+            <NotificationControl
+              prefs={notifPrefs}
+              permission={notifPermission}
+              onUpdatePrefs={setNotifPrefs}
+              onRequestPermission={handleRequestNotifPermission}
+              onTestQuake={handleTestQuakeNotification}
+              onTestWeather={handleTestWeatherNotification}
+            />
+
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+              /
+            </span>
+
             <button
               type="button"
               onClick={() => setAutoUpdate((prev) => !prev)}
@@ -556,11 +764,7 @@ function App() {
               }`}
               aria-pressed={autoUpdate}
             >
-              {autoUpdate ? (
-                <Bell className="h-3.5 w-3.5" />
-              ) : (
-                <BellOff className="h-3.5 w-3.5" />
-              )}
+              <Clock className="h-3.5 w-3.5" />
               <span>Auto 30d: {autoUpdate ? 'Aktif' : 'Mati'}</span>
             </button>
 
@@ -587,6 +791,8 @@ function App() {
               )}
               <span>{isEffectiveDark ? 'Terang' : 'Gelap'}</span>
             </button>
+
+            <PWAInstallButton withLeadingDivider />
           </div>
         </div>
 
@@ -595,6 +801,7 @@ function App() {
           <WeatherView
             refreshSignal={weatherRefreshSignal}
             onUpdated={handleWeatherUpdated}
+            onWeatherLoaded={handleWeatherLoaded}
           />
         ) : error && !latestEarthquake ? (
           <section
@@ -727,6 +934,19 @@ function App() {
           </a>
         </div>
       </footer>
+      {/* In-App Notification Toasts */}
+      <NotificationToastStack toasts={toasts} onDismiss={dismissToast} />
+
+      {/* Quiet Offline Banner (PWA offline awareness) */}
+      {!isOnline && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-4 z-40 inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 rounded-lg shadow-lg"
+        >
+          <WifiOff className="h-3.5 w-3.5" />
+          <span>Mode Offline — menampilkan data tersimpan</span>
+        </div>
+      )}
     </div>
   );
 }

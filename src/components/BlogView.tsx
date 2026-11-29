@@ -313,10 +313,10 @@ export const BlogView: React.FC<BlogViewProps> = ({
           </button>
         </div>
 
-        {/* Full-Width 12-Column Responsive Reading Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
+        {/* Responsive 12-Column Reading Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Editorial Article */}
-          <article className="lg:col-span-8 xl:col-span-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 lg:p-10">
+          <article className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8">
             <div className="max-w-3xl">
               {/* Unboxed Metadata Line */}
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
@@ -509,7 +509,7 @@ export const BlogView: React.FC<BlogViewProps> = ({
           </article>
 
           {/* Right Sticky Sidebar: BMKG Parameter Card & Related Articles */}
-          <aside className="lg:col-span-4 xl:col-span-3 lg:sticky lg:top-20 space-y-6">
+          <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-6">
             <section
               aria-label="Ringkasan Parameter BMKG"
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5"
@@ -897,9 +897,9 @@ export const BlogView: React.FC<BlogViewProps> = ({
             );
           })()}
 
-          {/* Full-Width Responsive Editorial Grid */}
+          {/* Responsive Editorial Grid */}
           {gridRows.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {gridRows.map((row) => {
                 const article = row.original;
                 const magMeta = getMagnitudeMeta(article.magnitude);

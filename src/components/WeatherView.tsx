@@ -28,6 +28,7 @@ import {
 interface WeatherViewProps {
   refreshSignal: number;
   onUpdated?: (date: Date) => void;
+  onWeatherLoaded?: (data: WeatherData) => void;
 }
 
 const STORAGE_KEY = 'quakemon_weather_location';
@@ -107,7 +108,11 @@ function WeatherSkeleton() {
   );
 }
 
-export const WeatherView: React.FC<WeatherViewProps> = ({ refreshSignal, onUpdated }) => {
+export const WeatherView: React.FC<WeatherViewProps> = ({
+  refreshSignal,
+  onUpdated,
+  onWeatherLoaded,
+}) => {
   const [selectedLocation, setSelectedLocation] = useState<WeatherLocation>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -145,6 +150,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({ refreshSignal, onUpdat
         const data = await fetchWeatherForecast(loc);
         setWeather(data);
         onUpdated?.(data.fetchedAt);
+        onWeatherLoaded?.(data);
       } catch (err) {
         console.error('Error fetching weather:', err);
         setError('Gagal mengambil data prakiraan cuaca. Silakan coba lagi.');
@@ -152,7 +158,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({ refreshSignal, onUpdat
         setLoading(false);
       }
     },
-    [onUpdated]
+    [onUpdated, onWeatherLoaded]
   );
 
   useEffect(() => {
