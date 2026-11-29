@@ -679,8 +679,8 @@ function App() {
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
       {/* Clean 3-Zone Top Navbar */}
-      <header className="sticky top-0 z-40 h-14 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
-        <div className={`${containerClass} h-full flex items-center justify-between gap-3 sm:gap-6`}>
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
+        <div className={`${containerClass} h-14 flex items-center justify-between gap-3 sm:gap-6`}>
           {/* Zone 1: Brand wordmark */}
           <button
             type="button"
@@ -765,33 +765,42 @@ function App() {
             </button>
           </div>
         </div>
+
+        {/* Mobile Single-Line Scrollable Underline Nav */}
+        <nav
+          aria-label="Navigasi tampilan"
+          className="md:hidden border-t border-slate-100 dark:border-slate-800/80"
+        >
+          <div
+            className={`${containerClass} flex items-center justify-between gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+          >
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleTabChange(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative h-10 px-2 inline-flex items-center justify-center text-xs font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none ${
+                    active
+                      ? 'text-slate-950 dark:text-white'
+                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {active && (
+                    <span className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-t bg-slate-900 dark:bg-slate-100" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </header>
 
       {/* Main Content */}
       <main className={`flex-1 w-full min-w-0 ${containerClass} py-5 sm:py-8`}>
-        {/* Mobile & Small Tablet Tab Switcher */}
-        <nav
-          aria-label="Navigasi tampilan"
-          className="md:hidden mb-5 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-3 sm:grid-cols-6 gap-1"
-        >
-          {navItems.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleTabChange(item.id)}
-                className={`py-2 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
-                  active
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
 
         {/* Quiet Context & Preference Strip */}
         <div className="mb-5 sm:mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
@@ -950,28 +959,28 @@ function App() {
             <span className="font-medium text-slate-700 dark:text-slate-300">
               Klasifikasi Magnitudo
             </span>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-slate-600 dark:text-slate-400">
-              <span className="inline-flex items-center gap-2">
+            <div className="grid grid-cols-3 gap-3 sm:flex sm:items-center sm:gap-x-5 text-slate-600 dark:text-slate-400">
+              <span className="flex flex-col sm:inline-flex sm:flex-row sm:items-center gap-0.5 sm:gap-2">
                 <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                   Ringan
                 </span>
-                <span className="font-mono tabular-nums">M &lt; 5.0</span>
+                <span className="font-mono tabular-nums whitespace-nowrap">M &lt; 5.0</span>
               </span>
-              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
                 ·
               </span>
-              <span className="inline-flex items-center gap-2">
+              <span className="flex flex-col sm:inline-flex sm:flex-row sm:items-center gap-0.5 sm:gap-2">
                 <span className="font-semibold text-amber-700 dark:text-amber-400">
                   Sedang
                 </span>
-                <span className="font-mono tabular-nums">5.0–5.9</span>
+                <span className="font-mono tabular-nums whitespace-nowrap">5.0–5.9</span>
               </span>
-              <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700" aria-hidden="true">
                 ·
               </span>
-              <span className="inline-flex items-center gap-2">
+              <span className="flex flex-col sm:inline-flex sm:flex-row sm:items-center gap-0.5 sm:gap-2">
                 <span className="font-semibold text-red-700 dark:text-red-400">Kuat</span>
-                <span className="font-mono tabular-nums">M ≥ 6.0</span>
+                <span className="font-mono tabular-nums whitespace-nowrap">M ≥ 6.0</span>
               </span>
             </div>
           </section>
@@ -979,45 +988,48 @@ function App() {
         {activeTab === 'latest' && (
           <section
             aria-label="Tentang Pembuat & Repositori"
-            className="mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+            className="mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:px-5 sm:py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 text-xs"
           >
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-600 dark:text-slate-400">
-              <span className="font-semibold text-slate-900 dark:text-slate-100">
-                Quakemon
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
+            <div className="space-y-1 min-w-0">
+              <p className="font-medium text-slate-900 dark:text-slate-100">
+                Quakemon · Monitor Gempa &amp; Cuaca Indonesia
+              </p>
+              <p className="text-slate-500 dark:text-slate-400">
                 Dibuat oleh{' '}
                 <a
                   href="https://ndav.my.id/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-slate-900 hover:underline underline-offset-4 dark:text-slate-100"
+                  className="font-medium text-slate-800 dark:text-slate-200 hover:underline underline-offset-4"
                 >
                   https://ndav.my.id/
                 </a>
-              </span>
+              </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
               <a
                 href="https://ndav.my.id/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors"
+                className="inline-flex items-center justify-between sm:justify-center gap-2 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors"
               >
-                <Globe className="h-3.5 w-3.5 shrink-0" />
-                <span>ndav.my.id</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5 shrink-0" />
+                  <span>ndav.my.id</span>
+                </span>
                 <ExternalLink className="h-3 w-3 opacity-70 shrink-0" />
               </a>
               <a
                 href="https://github.com/nandasafiqalfiansyah/quakemon"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors max-w-full"
+                className="inline-flex items-center justify-between sm:justify-center gap-2 px-3 py-2 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors"
               >
-                <Code2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">github.com/nandasafiqalfiansyah/quakemon</span>
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Code2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="break-all sm:break-normal">nandasafiqalfiansyah/quakemon</span>
+                </span>
                 <ExternalLink className="h-3 w-3 opacity-70 shrink-0" />
               </a>
             </div>
@@ -1028,8 +1040,10 @@ function App() {
       {/* Quiet Minimal Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 mt-auto">
         <div className={`${containerClass} py-5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs text-slate-500 dark:text-slate-400`}>
-          <p>
-            Data gempa dari BMKG (TEWS) · Prakiraan cuaca dari Open-Meteo
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+            <span>Data gempa dari BMKG (TEWS)</span>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+            <span className="whitespace-nowrap">Prakiraan cuaca dari Open-Meteo</span>
           </p>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span>
