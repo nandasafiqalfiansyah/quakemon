@@ -1,4 +1,5 @@
 export type ApiCategoryId = 'earthquakes' | 'weather' | 'blog' | 'alerts' | 'system';
+export type ApiDocScope = 'all' | 'gempa' | 'cuaca';
 
 export interface ApiParamDoc {
   name: string;
@@ -15,6 +16,7 @@ export interface ApiEndpointDoc {
   id: string;
   category: ApiCategoryId;
   categoryLabel: string;
+  scopes: ('gempa' | 'cuaca')[];
   method: 'GET';
   path: string;
   summary: string;
@@ -24,6 +26,43 @@ export interface ApiEndpointDoc {
   parameters: ApiParamDoc[];
   exampleResponse: Record<string, unknown>;
 }
+
+export const API_DOC_SCOPES: {
+  id: ApiDocScope;
+  label: string;
+  title: string;
+  description: string;
+  openApiPath: string;
+  shareDocsPath: string;
+}[] = [
+  {
+    id: 'all',
+    label: 'Semua API',
+    title: 'Dokumentasi REST API Lengkap Quakemon',
+    description:
+      'Seluruh endpoint Quakemon untuk gempa bumi BMKG, prakiraan cuaca Open-Meteo, blog gempa otomatis, dan peringatan dini.',
+    openApiPath: '/api/openapi.json',
+    shareDocsPath: '/?tab=api',
+  },
+  {
+    id: 'gempa',
+    label: 'API Gempa',
+    title: 'Dokumentasi API Gempa Bumi (BMKG) — Quakemon',
+    description:
+      'Dokumentasi khusus endpoint gempa bumi BMKG TEWS (terbaru, M≥5.0, dirasakan), artikel blog gempa otomatis, dan peringatan gempa.',
+    openApiPath: '/api/gempa/openapi.json',
+    shareDocsPath: '/?tab=api&doc=gempa',
+  },
+  {
+    id: 'cuaca',
+    label: 'API Cuaca',
+    title: 'Dokumentasi API Prakiraan Cuaca — Quakemon',
+    description:
+      'Dokumentasi khusus endpoint prakiraan cuaca real-time, per jam, 5 hari, pencarian kota Indonesia, dan peringatan cuaca ekstrem.',
+    openApiPath: '/api/cuaca/openapi.json',
+    shareDocsPath: '/?tab=api&doc=cuaca',
+  },
+];
 
 export const API_CATEGORIES: { id: ApiCategoryId; label: string }[] = [
   { id: 'earthquakes', label: 'Gempa Bumi (BMKG)' },
@@ -38,6 +77,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'earthquakes-latest',
     category: 'earthquakes',
     categoryLabel: 'Gempa Bumi (BMKG)',
+    scopes: ['gempa'],
     method: 'GET',
     path: '/api/earthquakes/latest',
     summary: 'Gempa Bumi Terbaru',
@@ -69,6 +109,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'earthquakes-recent',
     category: 'earthquakes',
     categoryLabel: 'Gempa Bumi (BMKG)',
+    scopes: ['gempa'],
     method: 'GET',
     path: '/api/earthquakes/recent',
     summary: 'Daftar Gempa M≥5.0 Terbaru',
@@ -131,6 +172,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'earthquakes-felt',
     category: 'earthquakes',
     categoryLabel: 'Gempa Bumi (BMKG)',
+    scopes: ['gempa'],
     method: 'GET',
     path: '/api/earthquakes/felt',
     summary: 'Daftar Gempa Dirasakan (MMI)',
@@ -192,6 +234,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'earthquakes-summary',
     category: 'earthquakes',
     categoryLabel: 'Gempa Bumi (BMKG)',
+    scopes: ['gempa'],
     method: 'GET',
     path: '/api/earthquakes/summary',
     summary: 'Ringkasan Lengkap Gempa BMKG',
@@ -216,6 +259,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'weather-cities',
     category: 'weather',
     categoryLabel: 'Prakiraan Cuaca',
+    scopes: ['cuaca'],
     method: 'GET',
     path: '/api/weather/cities',
     summary: 'Daftar & Pencarian Kota Cuaca',
@@ -257,6 +301,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'weather-forecast',
     category: 'weather',
     categoryLabel: 'Prakiraan Cuaca',
+    scopes: ['cuaca'],
     method: 'GET',
     path: '/api/weather/forecast',
     summary: 'Prakiraan Cuaca Real-Time, 12 Jam & 5 Hari',
@@ -334,6 +379,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'blog-articles',
     category: 'blog',
     categoryLabel: 'Blog & SEO Gempa',
+    scopes: ['gempa'],
     method: 'GET',
     path: '/api/blog/articles',
     summary: 'Daftar Artikel Berita Gempa Otomatis',
@@ -393,6 +439,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'blog-article-detail',
     category: 'blog',
     categoryLabel: 'Blog & SEO Gempa',
+    scopes: ['gempa'],
     method: 'GET',
     path: '/api/blog/articles/{slug}',
     summary: 'Detail Artikel & Schema.org JSON-LD',
@@ -432,6 +479,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'alerts-evaluate',
     category: 'alerts',
     categoryLabel: 'Peringatan Dini',
+    scopes: ['gempa', 'cuaca'],
     method: 'GET',
     path: '/api/alerts',
     summary: 'Evaluasi Peringatan Gempa & Cuaca Aktif',
@@ -482,6 +530,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'system-health',
     category: 'system',
     categoryLabel: 'Sistem & OpenAPI',
+    scopes: ['gempa', 'cuaca'],
     method: 'GET',
     path: '/api/health',
     summary: 'Status Kesehatan Server API',
@@ -500,11 +549,12 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     id: 'system-openapi',
     category: 'system',
     categoryLabel: 'Sistem & OpenAPI',
+    scopes: ['gempa', 'cuaca'],
     method: 'GET',
     path: '/api/openapi.json',
     summary: 'Spesifikasi OpenAPI 3.0.3 (JSON)',
     description:
-      'Mengunduh dokumen spesifikasi OpenAPI 3.0.3 lengkap untuk diimpor ke Postman, Insomnia, Swagger UI, atau generator SDK.',
+      'Mengunduh dokumen spesifikasi OpenAPI 3.0.3 lengkap (atau terpisah di /api/gempa/openapi.json dan /api/cuaca/openapi.json) untuk diimpor ke Postman, Insomnia, Swagger UI, atau generator SDK.',
     source: 'Quakemon API Spec',
     cacheTtlSeconds: 0,
     parameters: [],
@@ -518,11 +568,20 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
   },
 ];
 
-export function buildOpenApiSpec(serverOrigin: string) {
-  const paths: Record<string, Record<string, unknown>> = {};
+export function getEndpointsByScope(scope: ApiDocScope): ApiEndpointDoc[] {
+  if (scope === 'all') return API_ENDPOINTS;
+  return API_ENDPOINTS.filter((ep) => ep.scopes.includes(scope));
+}
 
-  for (const endpoint of API_ENDPOINTS) {
+export function buildOpenApiSpec(serverOrigin: string, scope: ApiDocScope = 'all') {
+  const paths: Record<string, Record<string, unknown>> = {};
+  const scopedEndpoints = getEndpointsByScope(scope);
+  const scopeMeta = API_DOC_SCOPES.find((s) => s.id === scope) || API_DOC_SCOPES[0];
+  const usedTags = new Set<string>();
+
+  for (const endpoint of scopedEndpoints) {
     if (endpoint.path === '/api/openapi.json') continue;
+    usedTags.add(endpoint.categoryLabel);
     paths[endpoint.path] = {
       get: {
         tags: [endpoint.categoryLabel],
@@ -567,10 +626,9 @@ export function buildOpenApiSpec(serverOrigin: string) {
   return {
     openapi: '3.0.3',
     info: {
-      title: 'Quakemon Public API',
+      title: scope === 'all' ? 'Quakemon Public API' : scopeMeta.title,
       version: '1.0.0',
-      description:
-        'REST API resmi aplikasi Quakemon untuk memantau gempa bumi BMKG TEWS, prakiraan cuaca Open-Meteo, artikel blog SEO otomatis, dan evaluasi peringatan dini.',
+      description: scopeMeta.description,
     },
     servers: [
       {
@@ -578,7 +636,7 @@ export function buildOpenApiSpec(serverOrigin: string) {
         description: 'Server aktif Quakemon',
       },
     ],
-    tags: API_CATEGORIES.map((c) => ({ name: c.label })),
+    tags: API_CATEGORIES.filter((c) => usedTags.has(c.label)).map((c) => ({ name: c.label })),
     paths,
   };
 }

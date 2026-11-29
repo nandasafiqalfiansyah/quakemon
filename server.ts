@@ -2,7 +2,14 @@ import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API_CATEGORIES, API_ENDPOINTS, buildOpenApiSpec } from './src/data/apiDocsCatalog.ts';
+import {
+  API_CATEGORIES,
+  API_DOC_SCOPES,
+  API_ENDPOINTS,
+  buildOpenApiSpec,
+  getEndpointsByScope,
+} from './src/data/apiDocsCatalog.ts';
+import type { ApiDocScope } from './src/data/apiDocsCatalog.ts';
 import {
   ApiValidationError,
   buildServerArticleJsonLd,
@@ -66,7 +73,25 @@ async function createApp() {
     next();
   });
 
-  // 1. API Index & Docs Routes
+  const handleScopedDocs = (scope: ApiDocScope) => (req: Request, res: Response) => {
+    const scopeMeta = API_DOC_SCOPES.find((s) => s.id === scope) || API_DOC_SCOPES[0];
+    if (req.accepts(['json', 'html']) === 'html') {
+      res.redirect(302, scopeMeta.shareDocsPath);
+      return;
+    }
+    const origin = getRequestOrigin(req);
+    res.json({
+      ok: true,
+      scope,
+      title: scopeMeta.title,
+      description: scopeMeta.description,
+      docsUiUrl: `${origin}${scopeMeta.shareDocsPath}`,
+      openApiUrl: `${origin}${scopeMeta.openApiPath}`,
+      endpoints: getEndpointsByScope(scope),
+    });
+  };
+
+  // 1. API Index & Shareable Scoped Docs Routes
   app.get('/api', (req: Request, res: Response) => {
     const origin = getRequestOrigin(req);
     res.json({
@@ -74,11 +99,24 @@ async function createApp() {
       name: 'Quakemon Public API',
       version: '1.0.0',
       docsUiUrl: `${origin}/?tab=api`,
+      docsByFeature: {
+        gempa: {
+          docsUiUrl: `${origin}/?tab=api&doc=gempa`,
+          docsRoute: `${origin}/api/gempa/docs`,
+          openApiUrl: `${origin}/api/gempa/openapi.json`,
+        },
+        cuaca: {
+          docsUiUrl: `${origin}/?tab=api&doc=cuaca`,
+          docsRoute: `${origin}/api/cuaca/docs`,
+          openApiUrl: `${origin}/api/cuaca/openapi.json`,
+        },
+      },
       openApiUrl: `${origin}/api/openapi.json`,
       categories: API_CATEGORIES,
       endpoints: API_ENDPOINTS.map((ep) => ({
         id: ep.id,
         category: ep.category,
+        scopes: ep.scopes,
         method: ep.method,
         path: ep.path,
         summary: ep.summary,
@@ -87,23 +125,27 @@ async function createApp() {
     });
   });
 
-  app.get('/api/docs', (req: Request, res: Response) => {
-    if (req.accepts(['json', 'html']) === 'html') {
-      res.redirect(302, '/?tab=api');
-      return;
-    }
-    const origin = getRequestOrigin(req);
-    res.json({
-      ok: true,
-      docsUiUrl: `${origin}/?tab=api`,
-      openApiUrl: `${origin}/api/openapi.json`,
-      endpoints: API_ENDPOINTS,
-    });
-  });
+  app.get('/api/docs', handleScopedDocs('all'));
+  app.get('/api/gempa', handleScopedDocs('gempa'));
+  app.get('/api/gempa/docs', handleScopedDocs('gempa'));
+  app.get('/api/docs/gempa', handleScopedDocs('gempa'));
+  app.get('/api/cuaca', handleScopedDocs('cuaca'));
+  app.get('/api/cuaca/docs', handleScopedDocs('cuaca'));
+  app.get('/api/docs/cuaca', handleScopedDocs('cuaca'));
 
   app.get('/api/openapi.json', (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(buildOpenApiSpec(getRequestOrigin(req)));
+    res.json(buildOpenApiSpec(getRequestOrigin(req), 'all'));
+  });
+
+  app.get('/api/gempa/openapi.json', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(buildOpenApiSpec(getRequestOrigin(req), 'gempa'));
+  });
+
+  app.get('/api/cuaca/openapi.json', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(buildOpenApiSpec(getRequestOrigin(req), 'cuaca'));
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {

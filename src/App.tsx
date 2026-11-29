@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   RefreshCw,
   WifiOff,
@@ -18,6 +18,7 @@ import { QuakeListView } from './components/QuakeListView';
 import { WeatherView } from './components/WeatherView';
 import { BlogView } from './components/BlogView';
 import { ApiDocsView } from './components/ApiDocsView';
+import { API_DOC_SCOPES, ApiDocScope } from './data/apiDocsCatalog';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import {
   NotificationControl,
@@ -68,6 +69,18 @@ function App() {
       return null;
     }
   });
+  const [apiDocScope, setApiDocScope] = useState<ApiDocScope>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const docParam = params.get('doc');
+      if (docParam === 'gempa' || docParam === 'cuaca') {
+        return docParam;
+      }
+    } catch {
+      // Ignore invalid URL
+    }
+    return 'all';
+  });
   const [activeTab, setActiveTab] = useState<TabKey>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -82,6 +95,9 @@ function App() {
         tabParam === 'api'
       ) {
         return tabParam;
+      }
+      if (params.get('doc') === 'gempa' || params.get('doc') === 'cuaca') {
+        return 'api';
       }
     } catch {
       // Ignore invalid URL
@@ -308,32 +324,50 @@ function App() {
     [latestEarthquake, recentEarthquakes, feltEarthquakes]
   );
 
-  const syncUrlParams = useCallback((tab: TabKey, slug: string | null) => {
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('artikel');
-      url.searchParams.delete('tab');
-      if (tab === 'blog' && slug) {
-        url.searchParams.set('artikel', slug);
-      } else if (tab !== 'latest') {
-        url.searchParams.set('tab', tab);
+  const syncUrlParams = useCallback(
+    (tab: TabKey, slug: string | null, docScope: ApiDocScope = 'all') => {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('artikel');
+        url.searchParams.delete('tab');
+        url.searchParams.delete('doc');
+        if (tab === 'blog' && slug) {
+          url.searchParams.set('artikel', slug);
+        } else if (tab === 'api') {
+          url.searchParams.set('tab', 'api');
+          if (docScope !== 'all') {
+            url.searchParams.set('doc', docScope);
+          }
+        } else if (tab !== 'latest') {
+          url.searchParams.set('tab', tab);
+        }
+        window.history.pushState({}, '', `${url.pathname}${url.search}`);
+      } catch {
+        // Ignore history API errors in restricted environments
       }
-      window.history.pushState({}, '', `${url.pathname}${url.search}`);
-    } catch {
-      // Ignore history API errors in restricted environments
-    }
-  }, []);
+    },
+    []
+  );
 
   const handleTabChange = useCallback(
     (tab: TabKey) => {
       setActiveTab(tab);
-      if (tab !== 'blog') {
+      if (tab === 'api') {
         setSelectedArticleSlug(null);
-        syncUrlParams(tab, null);
+        syncUrlParams('api', null, apiDocScope);
       } else {
         setSelectedArticleSlug(null);
-        syncUrlParams('blog', null);
+        syncUrlParams(tab, null);
       }
+    },
+    [apiDocScope, syncUrlParams]
+  );
+
+  const handleChangeDocScope = useCallback(
+    (scope: ApiDocScope) => {
+      setActiveTab('api');
+      setApiDocScope(scope);
+      syncUrlParams('api', null, scope);
     },
     [syncUrlParams]
   );
@@ -356,6 +390,11 @@ function App() {
         setSelectedArticleSlug(slug);
         return;
       }
+      const docParam = params.get('doc');
+      const nextDocScope: ApiDocScope =
+        docParam === 'gempa' || docParam === 'cuaca' ? docParam : 'all';
+      setApiDocScope(nextDocScope);
+
       const tabParam = params.get('tab');
       setSelectedArticleSlug(null);
       if (
@@ -367,6 +406,8 @@ function App() {
         tabParam === 'api'
       ) {
         setActiveTab(tabParam);
+      } else if (docParam === 'gempa' || docParam === 'cuaca') {
+        setActiveTab('api');
       } else {
         setActiveTab('latest');
       }
@@ -455,11 +496,12 @@ function App() {
     }
 
     if (activeTab === 'api') {
-      const apiUrl = `${baseUrl}?tab=api`;
+      const scopeMeta =
+        API_DOC_SCOPES.find((s) => s.id === apiDocScope) || API_DOC_SCOPES[0];
+      const apiUrl = `${window.location.origin}${scopeMeta.shareDocsPath}`;
       applySeoMeta({
-        title: 'Dokumentasi REST API & OpenAPI | Quakemon',
-        description:
-          'Dokumentasi resmi REST API Quakemon untuk mengakses data gempa BMKG TEWS, prakiraan cuaca Open-Meteo, blog gempa otomatis, dan peringatan dini.',
+        title: `${scopeMeta.title} | Quakemon`,
+        description: scopeMeta.description,
         keywords: 'api gempa bmkg, api cuaca indonesia, openapi quakemon, rest api bmkg',
         ogType: 'website',
         canonicalUrl: apiUrl,
@@ -478,7 +520,7 @@ function App() {
       canonicalUrl: baseUrl,
       jsonLd: buildWebAppJsonLd(baseUrl),
     });
-  }, [activeTab, selectedArticleSlug, blogArticles]);
+  }, [activeTab, selectedArticleSlug, blogArticles, apiDocScope]);
 
   const navItems: { id: TabKey; label: string }[] = [
     { id: 'latest', label: 'Terbaru' },
@@ -813,7 +855,7 @@ function App() {
 
         {/* Active View Content */}
         {activeTab === 'api' ? (
-          <ApiDocsView />
+          <ApiDocsView docScope={apiDocScope} onChangeDocScope={handleChangeDocScope} />
         ) : activeTab === 'weather' ? (
           <WeatherView
             refreshSignal={weatherRefreshSignal}

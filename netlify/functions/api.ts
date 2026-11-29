@@ -1,4 +1,11 @@
-import { API_CATEGORIES, API_ENDPOINTS, buildOpenApiSpec } from '../../src/data/apiDocsCatalog.ts';
+import {
+  API_CATEGORIES,
+  API_DOC_SCOPES,
+  API_ENDPOINTS,
+  buildOpenApiSpec,
+  getEndpointsByScope,
+} from '../../src/data/apiDocsCatalog.ts';
+import type { ApiDocScope } from '../../src/data/apiDocsCatalog.ts';
 import {
   ApiValidationError,
   buildServerArticleJsonLd,
@@ -58,6 +65,23 @@ function normalizeApiPath(pathname: string): string {
   return pathname.replace(/\/+$/, '') || '/api';
 }
 
+function scopedDocsResponse(req: Request, origin: string, scope: ApiDocScope): Response {
+  const scopeMeta = API_DOC_SCOPES.find((s) => s.id === scope) || API_DOC_SCOPES[0];
+  const accept = req.headers.get('accept') || '';
+  if (accept.includes('text/html')) {
+    return Response.redirect(`${origin}${scopeMeta.shareDocsPath}`, 302);
+  }
+  return jsonResponse({
+    ok: true,
+    scope,
+    title: scopeMeta.title,
+    description: scopeMeta.description,
+    docsUiUrl: `${origin}${scopeMeta.shareDocsPath}`,
+    openApiUrl: `${origin}${scopeMeta.openApiPath}`,
+    endpoints: getEndpointsByScope(scope),
+  });
+}
+
 export default async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response(null, {
@@ -97,11 +121,24 @@ export default async function handler(req: Request): Promise<Response> {
         name: 'Quakemon Public API',
         version: '1.0.0',
         docsUiUrl: `${origin}/?tab=api`,
+        docsByFeature: {
+          gempa: {
+            docsUiUrl: `${origin}/?tab=api&doc=gempa`,
+            docsRoute: `${origin}/api/gempa/docs`,
+            openApiUrl: `${origin}/api/gempa/openapi.json`,
+          },
+          cuaca: {
+            docsUiUrl: `${origin}/?tab=api&doc=cuaca`,
+            docsRoute: `${origin}/api/cuaca/docs`,
+            openApiUrl: `${origin}/api/cuaca/openapi.json`,
+          },
+        },
         openApiUrl: `${origin}/api/openapi.json`,
         categories: API_CATEGORIES,
         endpoints: API_ENDPOINTS.map((ep) => ({
           id: ep.id,
           category: ep.category,
+          scopes: ep.scopes,
           method: ep.method,
           path: ep.path,
           summary: ep.summary,
@@ -111,20 +148,27 @@ export default async function handler(req: Request): Promise<Response> {
     }
 
     if (apiPath === '/api/docs') {
-      const accept = req.headers.get('accept') || '';
-      if (accept.includes('text/html')) {
-        return Response.redirect(`${origin}/?tab=api`, 302);
-      }
-      return jsonResponse({
-        ok: true,
-        docsUiUrl: `${origin}/?tab=api`,
-        openApiUrl: `${origin}/api/openapi.json`,
-        endpoints: API_ENDPOINTS,
-      });
+      return scopedDocsResponse(req, origin, 'all');
+    }
+
+    if (apiPath === '/api/gempa' || apiPath === '/api/gempa/docs' || apiPath === '/api/docs/gempa') {
+      return scopedDocsResponse(req, origin, 'gempa');
+    }
+
+    if (apiPath === '/api/cuaca' || apiPath === '/api/cuaca/docs' || apiPath === '/api/docs/cuaca') {
+      return scopedDocsResponse(req, origin, 'cuaca');
     }
 
     if (apiPath === '/api/openapi.json') {
-      return jsonResponse(buildOpenApiSpec(origin));
+      return jsonResponse(buildOpenApiSpec(origin, 'all'));
+    }
+
+    if (apiPath === '/api/gempa/openapi.json') {
+      return jsonResponse(buildOpenApiSpec(origin, 'gempa'));
+    }
+
+    if (apiPath === '/api/cuaca/openapi.json') {
+      return jsonResponse(buildOpenApiSpec(origin, 'cuaca'));
     }
 
     if (apiPath === '/api/health') {

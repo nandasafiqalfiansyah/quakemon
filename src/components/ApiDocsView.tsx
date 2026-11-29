@@ -1,21 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
   ExternalLink,
   FileCode2,
   Play,
+  Share2,
   Terminal,
 } from 'lucide-react';
 import {
   API_CATEGORIES,
-  API_ENDPOINTS,
+  API_DOC_SCOPES,
   ApiCategoryId,
+  ApiDocScope,
   ApiEndpointDoc,
+  getEndpointsByScope,
 } from '../data/apiDocsCatalog';
 
 type FilterCategory = 'all' | ApiCategoryId;
 type SnippetTab = 'curl' | 'fetch';
+
+interface ApiDocsViewProps {
+  docScope: ApiDocScope;
+  onChangeDocScope: (scope: ApiDocScope) => void;
+}
 
 function buildExampleUrl(
   origin: string,
@@ -47,9 +55,12 @@ function getInitialParamValues(endpoint: ApiEndpointDoc): Record<string, string>
   return initial;
 }
 
-export const ApiDocsView: React.FC = () => {
+export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
+  docScope,
+  onChangeDocScope,
+}) => {
   const [selectedCategory, setSelectedCategory] = useState<FilterCategory>('all');
-  const [selectedEndpointId, setSelectedEndpointId] = useState<string>(API_ENDPOINTS[0].id);
+  const [selectedEndpointId, setSelectedEndpointId] = useState<string>('');
   const [paramValuesByEndpoint, setParamValuesByEndpoint] = useState<
     Record<string, Record<string, string>>
   >({});
@@ -68,18 +79,36 @@ export const ApiDocsView: React.FC = () => {
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
+  const activeScopeMeta = useMemo(() => {
+    return API_DOC_SCOPES.find((s) => s.id === docScope) || API_DOC_SCOPES[0];
+  }, [docScope]);
+
+  const scopedEndpoints = useMemo(() => {
+    return getEndpointsByScope(docScope);
+  }, [docScope]);
+
+  const scopedCategories = useMemo(() => {
+    const used = new Set(scopedEndpoints.map((ep) => ep.category));
+    return API_CATEGORIES.filter((cat) => used.has(cat.id));
+  }, [scopedEndpoints]);
+
+  useEffect(() => {
+    setSelectedCategory('all');
+    setLiveError(null);
+  }, [docScope]);
+
   const filteredEndpoints = useMemo(() => {
-    if (selectedCategory === 'all') return API_ENDPOINTS;
-    return API_ENDPOINTS.filter((ep) => ep.category === selectedCategory);
-  }, [selectedCategory]);
+    if (selectedCategory === 'all') return scopedEndpoints;
+    return scopedEndpoints.filter((ep) => ep.category === selectedCategory);
+  }, [scopedEndpoints, selectedCategory]);
 
   const activeEndpoint = useMemo(() => {
     return (
       filteredEndpoints.find((ep) => ep.id === selectedEndpointId) ||
       filteredEndpoints[0] ||
-      API_ENDPOINTS[0]
+      scopedEndpoints[0]
     );
-  }, [filteredEndpoints, selectedEndpointId]);
+  }, [filteredEndpoints, selectedEndpointId, scopedEndpoints]);
 
   const activeParamValues = useMemo(() => {
     return paramValuesByEndpoint[activeEndpoint.id] ?? getInitialParamValues(activeEndpoint);
@@ -93,6 +122,7 @@ export const ApiDocsView: React.FC = () => {
     return buildExampleUrl('', activeEndpoint, activeParamValues);
   }, [activeEndpoint, activeParamValues]);
 
+  const shareableDocsUrl = `${origin}${activeScopeMeta.shareDocsPath}`;
   const curlSnippet = `curl -s "${fullRequestUrl}"`;
   const fetchSnippet = `const res = await fetch("${fullRequestUrl}");\nconst json = await res.json();\nconsole.log(json);`;
 
@@ -162,48 +192,91 @@ export const ApiDocsView: React.FC = () => {
 
   return (
     <section aria-label="Dokumentasi REST API Quakemon" className="w-full min-w-0 space-y-6">
-      {/* Header & Base URL */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono text-slate-500 dark:text-slate-400">
-            <span>REST JSON API</span>
-            <span aria-hidden="true">·</span>
-            <span>OpenAPI 3.0.3</span>
-            <span aria-hidden="true">·</span>
-            <span>v1.0.0</span>
+      {/* Header & Shareable Scope Switcher */}
+      <div className="space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono text-slate-500 dark:text-slate-400">
+              <span>REST JSON API</span>
+              <span aria-hidden="true">·</span>
+              <span>OpenAPI 3.0.3</span>
+              <span aria-hidden="true">·</span>
+              <span>{activeScopeMeta.label}</span>
+            </div>
+            <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-50 tracking-tight">
+              {activeScopeMeta.title}
+            </h1>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
+              {activeScopeMeta.description}
+            </p>
           </div>
-          <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-slate-900 dark:text-slate-50 tracking-tight">
-            Dokumentasi API Quakemon
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-            Endpoint REST siap pakai untuk seluruh fitur Quakemon: gempa BMKG, prakiraan cuaca kota, artikel blog SEO otomatis, dan evaluasi peringatan dini.
-          </p>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleCopy('share-doc', shareableDocsUrl)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 transition-colors whitespace-nowrap"
+            >
+              {copiedKey === 'share-doc' ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Link Disalin</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                  <span>Bagikan {activeScopeMeta.label}</span>
+                </>
+              )}
+            </button>
+
+            <a
+              href={activeScopeMeta.openApiPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white rounded-lg transition-colors whitespace-nowrap"
+            >
+              <FileCode2 className="h-3.5 w-3.5" />
+              <span>OpenAPI JSON</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleCopy('base-url', `${origin}/api`)}
-            className="inline-flex items-center gap-2 px-3 py-2 text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 transition-colors max-w-full"
+        {/* Dedicated Shareable Doc Scope Tabs (Semua / API Gempa / API Cuaca) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div
+            role="tablist"
+            aria-label="Pilih dokumentasi API per fitur"
+            className="inline-flex items-center p-1 bg-slate-100 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 rounded-lg w-full sm:w-auto"
           >
-            <span className="truncate max-w-[200px] sm:max-w-xs">/api</span>
-            {copiedKey === 'base-url' ? (
-              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            ) : (
-              <Copy className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-            )}
-          </button>
+            {API_DOC_SCOPES.map((scope) => {
+              const active = docScope === scope.id;
+              return (
+                <button
+                  key={scope.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onChangeDocScope(scope.id)}
+                  className={`flex-1 sm:flex-initial px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-white dark:bg-slate-800 text-slate-950 dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {scope.label}
+                </button>
+              );
+            })}
+          </div>
 
-          <a
-            href="/api/openapi.json"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white rounded-lg transition-colors whitespace-nowrap"
-          >
-            <FileCode2 className="h-3.5 w-3.5" />
-            <span>OpenAPI JSON</span>
-            <ExternalLink className="h-3 w-3" />
-          </a>
+          <div className="flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400 min-w-0">
+            <span className="shrink-0">URL:</span>
+            <code className="truncate text-slate-700 dark:text-slate-300">
+              {activeScopeMeta.shareDocsPath}
+            </code>
+          </div>
         </div>
       </div>
 
@@ -220,11 +293,11 @@ export const ApiDocsView: React.FC = () => {
               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
           }`}
         >
-          Semua ({API_ENDPOINTS.length})
+          Semua ({scopedEndpoints.length})
         </button>
 
-        {API_CATEGORIES.map((cat) => {
-          const count = API_ENDPOINTS.filter((ep) => ep.category === cat.id).length;
+        {scopedCategories.map((cat) => {
+          const count = scopedEndpoints.filter((ep) => ep.category === cat.id).length;
           const active = selectedCategory === cat.id;
           return (
             <button
@@ -232,7 +305,7 @@ export const ApiDocsView: React.FC = () => {
               type="button"
               onClick={() => {
                 setSelectedCategory(cat.id);
-                const first = API_ENDPOINTS.find((ep) => ep.category === cat.id);
+                const first = scopedEndpoints.find((ep) => ep.category === cat.id);
                 if (first) setSelectedEndpointId(first.id);
               }}
               className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${

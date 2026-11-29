@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-table';
 import {
   LegacyColumnDef,
+  LegacyRow,
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
@@ -106,7 +107,7 @@ export const BlogView: React.FC<BlogViewProps> = ({
       {
         accessorKey: 'magnitude',
         header: 'Magnitudo',
-        sortingFn: (rowA, rowB) =>
+        sortingFn: (rowA: LegacyRow<BlogArticle>, rowB: LegacyRow<BlogArticle>) =>
           parseFloat(rowA.original.magnitude || '0') -
           parseFloat(rowB.original.magnitude || '0'),
         cell: ({ row }) => {
@@ -127,7 +128,7 @@ export const BlogView: React.FC<BlogViewProps> = ({
       {
         accessorKey: 'depth',
         header: 'Kedalaman',
-        sortingFn: (rowA, rowB) =>
+        sortingFn: (rowA: LegacyRow<BlogArticle>, rowB: LegacyRow<BlogArticle>) =>
           parseDepthNumber(rowA.original.depth) - parseDepthNumber(rowB.original.depth),
         cell: ({ row }) => (
           <div className="whitespace-nowrap">
@@ -176,6 +177,7 @@ export const BlogView: React.FC<BlogViewProps> = ({
     },
     initialState: {
       pagination: {
+        pageIndex: 0,
         pageSize: 9,
       },
     },
