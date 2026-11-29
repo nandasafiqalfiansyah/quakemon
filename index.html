@@ -2,39 +2,45 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="https://th.bing.com/th/id/OSK.32470c3acf348b77ae9eb4785a77325c?w=64&h=64&c=7&o=6&cb=thwsc4&dpr=1.5&pid=SANGAM" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F172A'/%3E%3Cpath d='M5 17h5l2.5-7 4 13 3-8 2 2H27' fill='none' stroke='%23F8FAFC' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-    <title>Quakemon - Monitor Gempa Bumi Indonesia Real-Time dari Data BMKG</title>
-    <meta name="description" content="Pantau gempa bumi terbaru di seluruh Indonesia secara real-time menggunakan data resmi BMKG. Dilengkapi informasi lokasi, kekuatan, kedalaman, dan potensi tsunami." />
-    <meta name="keywords" content="gempa bumi, earthquake, BMKG, Indonesia, monitoring, real-time, Quakemon, data gempa, info gempa BMKG" />
+    <title>Quakemon – Monitor Gempa BMKG, Cuaca &amp; Blog Gempa Indonesia</title>
+    <meta name="description" content="Pantau gempa bumi Indonesia real-time dari data resmi BMKG, cek prakiraan cuaca kota, dan baca artikel info gempa terbaru otomatis di Quakemon." />
+    <meta name="keywords" content="gempa bumi hari ini, info gempa BMKG, gempa terkini Indonesia, prakiraan cuaca, blog gempa, Quakemon, potensi tsunami" />
     <meta name="author" content="Quakemon Team" />
-    <link rel="canonical" href="http://gempa.ndav.my.id/" />
+    <meta name="robots" content="index, follow" />
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="http://gempa.ndav.my.id/" />
-    <meta property="og:title" content="Quakemon - Monitor Gempa Bumi Real-Time dari Data BMKG" />
-    <meta property="og:description" content="Pantau gempa terbaru di Indonesia secara cepat, akurat, dan langsung dari BMKG." />
-    <meta property="og:image" content="http://gempa.ndav.my.id/preview.jpg" />
+    <meta property="og:site_name" content="Quakemon" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:title" content="Quakemon – Monitor Gempa BMKG, Cuaca &amp; Blog Gempa Indonesia" />
+    <meta property="og:description" content="Pantau gempa bumi Indonesia real-time dari data resmi BMKG, cek prakiraan cuaca kota, dan baca artikel info gempa terbaru otomatis." />
 
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="http://gempa.ndav.my.id/" />
-    <meta property="twitter:title" content="Quakemon - Info Gempa Bumi Real-Time dari BMKG" />
-    <meta property="twitter:description" content="Dapatkan info gempa bumi terkini di Indonesia langsung dari sumber resmi BMKG." />
-    <meta property="twitter:image" content="http://gempa.ndav.my.id/preview.jpg" />
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Quakemon – Monitor Gempa BMKG, Cuaca &amp; Blog Gempa Indonesia" />
+    <meta name="twitter:description" content="Pantau gempa bumi Indonesia real-time dari data resmi BMKG, cek prakiraan cuaca kota, dan baca artikel info gempa terbaru otomatis." />
 
     <!-- Structured Data (Schema.org) -->
-    <script type="application/ld+json">
+    <script type="application/ld+json" id="quakemon-dynamic-jsonld">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
       "name": "Quakemon",
-      "url": "http://gempa.ndav.my.id/",
-      "description": "Aplikasi pemantau gempa bumi real-time dari data BMKG di Indonesia",
+      "description": "Aplikasi pemantau gempa bumi real-time dari data resmi BMKG, prakiraan cuaca, dan blog berita gempa otomatis di Indonesia",
       "applicationCategory": "UtilityApplication",
-      "operatingSystem": "All"
+      "operatingSystem": "All",
+      "inLanguage": "id-ID",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "IDR"
+      }
     }
     </script>
   </head>
