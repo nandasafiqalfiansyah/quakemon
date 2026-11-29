@@ -125,8 +125,17 @@ export const ApiDocsView: React.FC = () => {
       const res = await fetch(relativeRequestUrl, {
         headers: { Accept: 'application/json' },
       });
+      const contentType = res.headers.get('content-type') || '';
       const text = await res.text();
       const durationMs = Math.round(performance.now() - start);
+
+      if (!contentType.includes('application/json') && text.trim().startsWith('<')) {
+        setLiveError(
+          'Endpoint mengembalikan HTML alih-alih JSON. Pastikan backend API (server.ts atau Netlify Functions) aktif.'
+        );
+        return;
+      }
+
       let formatted = text;
       try {
         formatted = JSON.stringify(JSON.parse(text), null, 2);

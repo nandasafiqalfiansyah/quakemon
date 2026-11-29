@@ -634,10 +634,10 @@ function App() {
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
-      {/* Strict 3-Zone Top Bar */}
+      {/* Clean 3-Zone Top Navbar */}
       <header className="sticky top-0 z-40 h-14 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800">
-        <div className={`${containerClass} h-full flex items-center justify-between gap-4 sm:gap-8`}>
-          {/* Zone 1: Single-line brand wordmark */}
+        <div className={`${containerClass} h-full flex items-center justify-between gap-3 sm:gap-6`}>
+          {/* Zone 1: Brand wordmark */}
           <button
             type="button"
             onClick={() => handleTabChange('latest')}
@@ -646,10 +646,10 @@ function App() {
             Quakemon
           </button>
 
-          {/* Zone 2: Clean single-line text navigation (desktop/tablet) */}
+          {/* Zone 2: Balanced single-line navigation (tablet/desktop md+) */}
           <nav
             aria-label="Navigasi utama"
-            className="hidden sm:flex items-center gap-5 md:gap-7 h-full"
+            className="hidden md:flex items-center gap-1 lg:gap-2 h-full"
           >
             {navItems.map((item) => {
               const active = activeTab === item.id;
@@ -659,7 +659,7 @@ function App() {
                   type="button"
                   onClick={() => handleTabChange(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative h-full inline-flex items-center text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none ${
+                  className={`relative h-full px-2.5 lg:px-3.5 inline-flex items-center text-[13px] lg:text-sm font-medium whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none ${
                     active
                       ? 'text-slate-950 dark:text-white'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -667,36 +667,68 @@ function App() {
                 >
                   <span>{item.label}</span>
                   {active && (
-                    <span className="absolute inset-x-0 bottom-0 h-0.5 bg-slate-900 dark:bg-slate-100" />
+                    <span className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-t bg-slate-900 dark:bg-slate-100" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Single primary action */}
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={activeTab !== 'weather' && (loading || isRefreshing)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${
-                activeTab !== 'weather' && (loading || isRefreshing) ? 'animate-spin' : ''
-              }`}
+          {/* Zone 3: Compact utility & primary refresh action */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <NotificationControl
+              compact
+              prefs={notifPrefs}
+              permission={notifPermission}
+              onUpdatePrefs={setNotifPrefs}
+              onRequestPermission={handleRequestNotifPermission}
+              onTestQuake={handleTestQuakeNotification}
+              onTestWeather={handleTestWeatherNotification}
             />
-            <span>Perbarui</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (activeTab === 'blog') {
+                  setBlogDarkMode((prev) => !prev);
+                } else {
+                  setDarkMode((prev) => !prev);
+                }
+              }}
+              className="inline-flex items-center justify-center h-8 w-8 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/80 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+              aria-label={isEffectiveDark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
+              title={isEffectiveDark ? 'Mode Terang' : 'Mode Gelap'}
+            >
+              {isEffectiveDark ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={activeTab !== 'weather' && (loading || isRefreshing)}
+              className="ml-0.5 inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  activeTab !== 'weather' && (loading || isRefreshing) ? 'animate-spin' : ''
+                }`}
+              />
+              <span>Perbarui</span>
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className={`flex-1 w-full min-w-0 ${containerClass} py-5 sm:py-8`}>
-        {/* Mobile Tab Switcher (3x2 grid for clean tap targets on 320px+ phones) */}
+        {/* Mobile & Small Tablet Tab Switcher */}
         <nav
           aria-label="Navigasi tampilan"
-          className="sm:hidden mb-5 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-3 gap-1"
+          className="md:hidden mb-5 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-3 sm:grid-cols-6 gap-1"
         >
           {navItems.map((item) => {
             const active = activeTab === item.id;
@@ -708,7 +740,7 @@ function App() {
                 className={`py-2 px-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap truncate ${
                   active
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-50 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 {item.label}
@@ -718,18 +750,18 @@ function App() {
         </nav>
 
         {/* Quiet Context & Preference Strip */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <div className="mb-5 sm:mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>
               {activeTab === 'weather'
                 ? 'Prakiraan Cuaca · Open-Meteo'
                 : activeTab === 'blog'
                   ? 'Blog Otomatis · Data BMKG'
                   : activeTab === 'api'
-                    ? 'REST API · OpenAPI 3.0'
+                    ? 'REST API · OpenAPI 3.0 · v1.0.0'
                     : 'Data BMKG'}
             </span>
-            {formattedUpdatedTime && (
+            {activeTab !== 'api' && formattedUpdatedTime && (
               <>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums">
@@ -760,20 +792,7 @@ function App() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-            <NotificationControl
-              prefs={notifPrefs}
-              permission={notifPermission}
-              onUpdatePrefs={setNotifPrefs}
-              onRequestPermission={handleRequestNotifPermission}
-              onTestQuake={handleTestQuakeNotification}
-              onTestWeather={handleTestWeatherNotification}
-            />
-
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-              /
-            </span>
-
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <button
               type="button"
               onClick={() => setAutoUpdate((prev) => !prev)}
@@ -786,30 +805,6 @@ function App() {
             >
               <Clock className="h-3.5 w-3.5" />
               <span>Auto 30d: {autoUpdate ? 'Aktif' : 'Mati'}</span>
-            </button>
-
-            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-              /
-            </span>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (activeTab === 'blog') {
-                  setBlogDarkMode((prev) => !prev);
-                } else {
-                  setDarkMode((prev) => !prev);
-                }
-              }}
-              className="inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white transition-colors whitespace-nowrap"
-              aria-label={isEffectiveDark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
-            >
-              {isEffectiveDark ? (
-                <Sun className="h-3.5 w-3.5" />
-              ) : (
-                <Moon className="h-3.5 w-3.5" />
-              )}
-              <span>{isEffectiveDark ? 'Terang' : 'Gelap'}</span>
             </button>
 
             <PWAInstallButton withLeadingDivider />

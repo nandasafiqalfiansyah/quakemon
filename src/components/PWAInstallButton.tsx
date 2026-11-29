@@ -37,7 +37,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     <>
       {withLeadingDivider && (
         <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
-          /
+          ·
         </span>
       )}
       <button

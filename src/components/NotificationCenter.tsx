@@ -13,6 +13,7 @@ interface NotificationSettingsModalProps {
   onRequestPermission: () => Promise<void>;
   onTestQuake: () => void;
   onTestWeather: () => void;
+  compact?: boolean;
 }
 
 export const NotificationControl: React.FC<NotificationSettingsModalProps> = ({
@@ -22,6 +23,7 @@ export const NotificationControl: React.FC<NotificationSettingsModalProps> = ({
   onRequestPermission,
   onTestQuake,
   onTestWeather,
+  compact = false,
 }) => {
   const [open, setOpen] = useState(false);
   const anyEnabled = prefs.feltQuake || prefs.weather;
@@ -46,22 +48,44 @@ export const NotificationControl: React.FC<NotificationSettingsModalProps> = ({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={`inline-flex items-center gap-1.5 font-medium transition-colors whitespace-nowrap shrink-0 ${
-          anyEnabled
-            ? 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
-            : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'
-        }`}
-      >
-        {anyEnabled ? (
-          <Bell className="h-3.5 w-3.5" />
-        ) : (
-          <BellOff className="h-3.5 w-3.5" />
-        )}
-        <span>Notifikasi</span>
-      </button>
+      {compact ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Pengaturan Notifikasi"
+          title="Pengaturan Notifikasi"
+          className="relative inline-flex items-center justify-center h-8 w-8 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/80 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 dark:focus-visible:ring-slate-100"
+        >
+          {anyEnabled ? (
+            <Bell className="h-4 w-4" />
+          ) : (
+            <BellOff className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+          )}
+          {anyEnabled && (
+            <span
+              className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500"
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className={`inline-flex items-center gap-1.5 font-medium transition-colors whitespace-nowrap shrink-0 ${
+            anyEnabled
+              ? 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+              : 'text-slate-400 hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300'
+          }`}
+        >
+          {anyEnabled ? (
+            <Bell className="h-3.5 w-3.5" />
+          ) : (
+            <BellOff className="h-3.5 w-3.5" />
+          )}
+          <span>Notifikasi</span>
+        </button>
+      )}
 
       {open && (
         <div

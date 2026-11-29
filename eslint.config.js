@@ -26,7 +26,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['server.ts', 'server/**/*.ts'],
+    files: ['server.ts', 'server/**/*.ts', 'netlify/**/*.ts'],
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.node,
