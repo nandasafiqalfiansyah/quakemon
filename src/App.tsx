@@ -6,6 +6,8 @@ import {
   Sun,
   Clock,
   ExternalLink,
+  Globe,
+  Code2,
 } from 'lucide-react';
 import {
   EarthquakeData,
@@ -974,23 +976,98 @@ function App() {
             </div>
           </section>
         )}
+        {activeTab === 'latest' && (
+          <section
+            aria-label="Tentang Pembuat & Repositori"
+            className="mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-600 dark:text-slate-400">
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
+                Quakemon
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Dibuat oleh{' '}
+                <a
+                  href="https://ndav.my.id/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-slate-900 hover:underline underline-offset-4 dark:text-slate-100"
+                >
+                  https://ndav.my.id/
+                </a>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href="https://ndav.my.id/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors"
+              >
+                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <span>ndav.my.id</span>
+                <ExternalLink className="h-3 w-3 opacity-70 shrink-0" />
+              </a>
+              <a
+                href="https://github.com/nandasafiqalfiansyah/quakemon"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800/70 transition-colors max-w-full"
+              >
+                <Code2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">github.com/nandasafiqalfiansyah/quakemon</span>
+                <ExternalLink className="h-3 w-3 opacity-70 shrink-0" />
+              </a>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* Quiet Minimal Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 mt-auto">
-        <div className={`${containerClass} py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400`}>
+        <div className={`${containerClass} py-5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs text-slate-500 dark:text-slate-400`}>
           <p>
             Data gempa dari BMKG (TEWS) · Prakiraan cuaca dari Open-Meteo
           </p>
-          <a
-            href="https://www.bmkg.go.id"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white transition-colors whitespace-nowrap"
-          >
-            <span>bmkg.go.id</span>
-            <ExternalLink className="h-3 w-3" />
-          </a>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span>
+              Dibuat oleh{' '}
+              <a
+                href="https://ndav.my.id/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white underline underline-offset-4 transition-colors"
+              >
+                ndav.my.id
+              </a>
+            </span>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+              ·
+            </span>
+            <a
+              href="https://github.com/nandasafiqalfiansyah/quakemon"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white transition-colors whitespace-nowrap"
+            >
+              <span>GitHub</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+            <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+              ·
+            </span>
+            <a
+              href="https://www.bmkg.go.id"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white transition-colors whitespace-nowrap"
+            >
+              <span>bmkg.go.id</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
         </div>
       </footer>
       {/* In-App Notification Toasts */}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, BellOff, CloudRain, Activity, X } from 'lucide-react';
 import {
   AppToast,
@@ -30,11 +31,16 @@ export const NotificationControl: React.FC<NotificationSettingsModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [open]);
 
   const permissionLabel =
@@ -87,18 +93,20 @@ export const NotificationControl: React.FC<NotificationSettingsModalProps> = ({
         </button>
       )}
 
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Pengaturan Notifikasi"
-          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setOpen(false)}
-        >
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden text-left"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pengaturan Notifikasi"
+            className="fixed inset-0 z-[60] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setOpen(false)}
           >
+            <div
+              className="w-full max-w-md my-auto max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl text-left"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
@@ -202,8 +210,9 @@ export const NotificationControl: React.FC<NotificationSettingsModalProps> = ({
               </div>
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 };
@@ -217,18 +226,18 @@ export const NotificationToastStack: React.FC<NotificationToastStackProps> = ({
   toasts,
   onDismiss,
 }) => {
-  if (toasts.length === 0) return null;
+  if (toasts.length === 0 || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm"
+      className="fixed bottom-4 right-4 z-[70] pointer-events-none flex flex-col gap-2.5 w-[calc(100vw-2rem)] max-w-sm"
     >
       {toasts.map((toast) => (
         <div
           key={toast.id}
           role="status"
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-4 flex items-start gap-3"
+          className="pointer-events-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-4 flex items-start gap-3"
         >
           <div className="mt-0.5 shrink-0">
             {toast.category === 'quake' ? (
@@ -260,6 +269,7 @@ export const NotificationToastStack: React.FC<NotificationToastStackProps> = ({
           </button>
         </div>
       ))}
-    </div>
+    </div>,
+    document.body
   );
 };
