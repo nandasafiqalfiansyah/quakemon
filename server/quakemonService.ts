@@ -1,3 +1,5 @@
+import { getStore } from '@netlify/blobs';
+import type { Store } from '@netlify/blobs';
 import {
   formatDateTime,
   getGoogleMapsUrl,
@@ -81,7 +83,9 @@ const BMKG_FELT_JSON_URLS = [
   'https://data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json',
 ];
 
-const UPSTREAM_TIMEOUT_MS = 10_000;
+// Each BMKG endpoint gets this long; all mirrors are raced in parallel so the
+// whole lookup stays well under the browser's API timeout.
+const UPSTREAM_TIMEOUT_MS = 7_000;
 
 const UPSTREAM_HEADERS = {
   Accept: 'application/json, text/plain, */*',
@@ -89,6 +93,74 @@ const UPSTREAM_HEADERS = {
   'User-Agent':
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
 };
+
+// ---------------------------------------------------------------------------
+// Last-known-good persistence (Netlify Blobs)
+// The in-memory cache is lost on every cold start, so a fresh function
+// instance had nothing to fall back on when BMKG was slow. We keep the last
+// successful BMKG payloads in Blobs and serve them when every mirror fails.
+// ---------------------------------------------------------------------------
+const LKG_STORE_NAME = 'bmkg-last-known-good';
+const lastPersisted = new Map<string, string>();
+let lkgStorePromise: Promise<Store | null> | null = null;
+
+function getLkgStore(): Promise<Store | null> {
+  if (!lkgStorePromise) {
+    lkgStorePromise = Promise.resolve()
+      .then(() => getStore(LKG_STORE_NAME) as Store)
+      .catch(() => null); // Not running on Netlify (e.g. local express server)
+  }
+  return lkgStorePromise;
+}
+
+async function persistLastKnownGood<T>(key: string, value: T): Promise<void> {
+  try {
+    const serialized = JSON.stringify(value);
+    if (lastPersisted.get(key) === serialized) return;
+    const store = await getLkgStore();
+    if (!store) return;
+    await store.setJSON(key, { value, savedAt: new Date().toISOString() });
+    lastPersisted.set(key, serialized);
+  } catch {
+    // Persistence is best-effort only
+  }
+}
+
+async function readLastKnownGood<T>(key: string): Promise<T | null> {
+  try {
+    const store = await getLkgStore();
+    if (!store) return null;
+    const entry = (await store.get(key, { type: 'json' })) as { value?: T } | null;
+    return entry?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function withFallbacks<T>(
+  key: string,
+  fetchFresh: () => Promise<T>
+): Promise<T> {
+  const cached = getCached<T>(key);
+  if (cached) return cached;
+
+  try {
+    const fresh = await fetchFresh();
+    setCached(key, fresh, BMKG_TTL_MS);
+    await persistLastKnownGood(key, fresh);
+    return fresh;
+  } catch (err) {
+    const stale = getStaleCached<T>(key);
+    if (stale) return stale;
+    const persisted = await readLastKnownGood<T>(key);
+    if (persisted) {
+      // Keep it briefly in memory so we don't hammer Blobs during an outage
+      setCached(key, persisted, 10_000);
+      return persisted;
+    }
+    throw err;
+  }
+}
 
 export class ApiValidationError extends Error {
   status = 400;
@@ -131,110 +203,109 @@ function parseBmkgAutogempaXml(xmlText: string): EarthquakeData | null {
   };
 }
 
-async function fetchJsonWithFallback<T>(urls: string[], label: string): Promise<T> {
-  let lastError: unknown = new Error(`All ${label} endpoints failed`);
-  for (const url of urls) {
-    try {
-      const res = await fetch(url, {
-        headers: UPSTREAM_HEADERS,
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      });
-      if (!res.ok) {
-        lastError = new Error(`${label} (${url}) returned HTTP ${res.status}`);
-        continue;
-      }
-      return (await res.json()) as T;
-    } catch (err) {
-      lastError = err;
-    }
+/**
+ * Races every mirror in parallel and resolves with the first one that returns
+ * a usable value. Previously mirrors were tried one after another with a 10s
+ * timeout each, which could take 20-40s when BMKG was slow.
+ */
+async function raceUpstream<T>(
+  urls: string[],
+  label: string,
+  parse: (res: Response) => Promise<T | null>,
+  accept = UPSTREAM_HEADERS.Accept
+): Promise<T> {
+  const controllers = urls.map(() => new AbortController());
+  try {
+    return await Promise.any(
+      urls.map(async (url, i) => {
+        const timer = setTimeout(() => controllers[i].abort(), UPSTREAM_TIMEOUT_MS);
+        try {
+          const res = await fetch(url, {
+            headers: { ...UPSTREAM_HEADERS, Accept: accept },
+            signal: controllers[i].signal,
+          });
+          if (!res.ok) throw new Error(`${label} (${url}) returned HTTP ${res.status}`);
+          const parsed = await parse(res);
+          if (parsed == null) throw new Error(`${label} (${url}) returned no usable data`);
+          return parsed;
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+  } catch (err) {
+    const reasons = err instanceof AggregateError ? err.errors : [err];
+    const message = reasons
+      .map((r) => (r instanceof Error ? r.message : String(r)))
+      .join('; ');
+    console.error(`[Quakemon] All ${label} endpoints failed: ${message}`);
+    throw new Error(`All ${label} endpoints failed`);
+  } finally {
+    // Cancel the slower mirrors once we have an answer
+    controllers.forEach((c) => c.abort());
   }
-  throw lastError;
+}
+
+async function fetchLatestFresh(): Promise<EarthquakeData> {
+  const fromJson = raceUpstream<EarthquakeData>(BMKG_LATEST_JSON_URLS, 'BMKG gempa JSON', async (res) => {
+    const data = (await res.json()) as LatestEarthquakeResponse;
+    return normalizeLatestEarthquake(data.Infogempa?.gempa);
+  });
+  const fromXml = raceUpstream<EarthquakeData>(
+    BMKG_LATEST_XML_URLS,
+    'BMKG gempa XML',
+    async (res) => {
+      const parsed = parseBmkgAutogempaXml(await res.text());
+      return parsed && parsed.Magnitude && parsed.Wilayah ? parsed : null;
+    },
+    'application/xml, text/xml, */*'
+  );
+  // Swallow the loser's rejection to avoid unhandled-rejection noise
+  fromJson.catch(() => undefined);
+  fromXml.catch(() => undefined);
+  return Promise.any([fromJson, fromXml]).catch(() => {
+    throw new Error('BMKG latest earthquake endpoints failed');
+  });
+}
+
+async function fetchListFresh(urls: string[], label: string): Promise<RecentEarthquake[]> {
+  return raceUpstream<RecentEarthquake[]>(urls, label, async (res) => {
+    const data = (await res.json()) as RecentEarthquakeData;
+    const items = data.Infogempa?.gempa;
+    return Array.isArray(items) && items.length > 0 ? items.slice(0, 15) : null;
+  });
 }
 
 export async function getLatestEarthquake(): Promise<EarthquakeData> {
-  const cached = getCached<EarthquakeData>('bmkg:latest');
-  if (cached) return cached;
-
-  try {
-    try {
-      const data = await fetchJsonWithFallback<LatestEarthquakeResponse>(
-        BMKG_LATEST_JSON_URLS,
-        'BMKG gempa JSON'
-      );
-      const normalized = normalizeLatestEarthquake(data.Infogempa?.gempa);
-      if (normalized) {
-        return setCached('bmkg:latest', normalized, BMKG_TTL_MS);
-      }
-    } catch {
-      // Fall through to XML endpoints
-    }
-
-    let lastXmlError: unknown = new Error('BMKG XML endpoints failed');
-    for (const xmlUrl of BMKG_LATEST_XML_URLS) {
-      try {
-        const xmlRes = await fetch(xmlUrl, {
-          headers: {
-            Accept: 'application/xml, text/xml, */*',
-            'Accept-Language': UPSTREAM_HEADERS['Accept-Language'],
-            'User-Agent': UPSTREAM_HEADERS['User-Agent'],
-          },
-          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-        });
-        if (!xmlRes.ok) {
-          lastXmlError = new Error(`BMKG XML (${xmlUrl}) returned HTTP ${xmlRes.status}`);
-          continue;
-        }
-        const xml = await xmlRes.text();
-        const parsed = parseBmkgAutogempaXml(xml);
-        if (parsed) {
-          return setCached('bmkg:latest', parsed, BMKG_TTL_MS);
-        }
-      } catch (err) {
-        lastXmlError = err;
-      }
-    }
-    throw lastXmlError;
-  } catch (err) {
-    const stale = getStaleCached<EarthquakeData>('bmkg:latest');
-    if (stale) return stale;
-    throw err;
-  }
+  return withFallbacks('bmkg:latest', fetchLatestFresh);
 }
 
 export async function getRecentEarthquakes(): Promise<RecentEarthquake[]> {
-  const cached = getCached<RecentEarthquake[]>('bmkg:recent');
-  if (cached) return cached;
-
-  try {
-    const data = await fetchJsonWithFallback<RecentEarthquakeData>(
-      BMKG_RECENT_JSON_URLS,
-      'BMKG m5'
-    );
-    const items = data.Infogempa?.gempa?.slice(0, 15) || [];
-    return setCached('bmkg:recent', items, BMKG_TTL_MS);
-  } catch (err) {
-    const stale = getStaleCached<RecentEarthquake[]>('bmkg:recent');
-    if (stale) return stale;
-    throw err;
-  }
+  return withFallbacks('bmkg:recent', () => fetchListFresh(BMKG_RECENT_JSON_URLS, 'BMKG m5'));
 }
 
 export async function getFeltEarthquakes(): Promise<RecentEarthquake[]> {
-  const cached = getCached<RecentEarthquake[]>('bmkg:felt');
-  if (cached) return cached;
+  return withFallbacks('bmkg:felt', () =>
+    fetchListFresh(BMKG_FELT_JSON_URLS, 'BMKG dirasakan')
+  );
+}
 
-  try {
-    const data = await fetchJsonWithFallback<RecentEarthquakeData>(
-      BMKG_FELT_JSON_URLS,
-      'BMKG dirasakan'
-    );
-    const items = data.Infogempa?.gempa?.slice(0, 15) || [];
-    return setCached('bmkg:felt', items, BMKG_TTL_MS);
-  } catch (err) {
-    const stale = getStaleCached<RecentEarthquake[]>('bmkg:felt');
-    if (stale) return stale;
-    throw err;
-  }
+/** Builds a "latest" record from a list item when the latest endpoint is down. */
+export function promoteListItemToLatest(item: RecentEarthquake): EarthquakeData {
+  return {
+    Tanggal: item.Tanggal || '',
+    Jam: item.Jam || '',
+    DateTime: item.DateTime || '',
+    coordinates: item.Coordinates || '',
+    Lintang: item.Lintang || '',
+    Bujur: item.Bujur || '',
+    Magnitude: item.Magnitude || '',
+    Kedalaman: item.Kedalaman || '',
+    Wilayah: item.Wilayah || '',
+    Potensi: item.Potensi || 'Tidak terdapat informasi potensi tsunami.',
+    Dirasakan: item.Dirasakan || '',
+    Shakemap: '',
+  };
 }
 
 export function enrichLatestEarthquake(eq: EarthquakeData) {

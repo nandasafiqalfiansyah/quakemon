@@ -19,6 +19,7 @@ import {
   getPresetCitiesWithSlug,
   getRecentEarthquakes,
   getWeatherForecastCached,
+  promoteListItemToLatest,
   parseBlogQueryFilters,
   parseQuakeQueryFilters,
   resolveWeatherLocationFromQuery,
@@ -43,10 +44,15 @@ function jsonResponse(
   });
 }
 
-function successResponse(source: string, data: unknown, maxAgeSeconds = 25): Response {
+function successResponse(
+  source: string,
+  data: unknown,
+  maxAgeSeconds = 25,
+  cdnCache = false
+): Response {
   const cacheControl =
     maxAgeSeconds > 0 ? `public, max-age=${maxAgeSeconds}` : 'no-store';
-  return jsonResponse(
+  const res = jsonResponse(
     {
       ok: true,
       source,
@@ -56,6 +62,16 @@ function successResponse(source: string, data: unknown, maxAgeSeconds = 25): Res
     200,
     cacheControl
   );
+  if (cdnCache && maxAgeSeconds > 0) {
+    // Let Netlify's CDN answer most requests and keep serving the last good
+    // response while it refreshes in the background, so a slow BMKG response
+    // no longer reaches visitors directly.
+    res.headers.set(
+      'Netlify-CDN-Cache-Control',
+      `public, durable, max-age=${maxAgeSeconds}, stale-while-revalidate=600`
+    );
+  }
+  return res;
 }
 
 function normalizeApiPath(pathname: string): string {
@@ -185,7 +201,7 @@ export default async function handler(req: Request): Promise<Response> {
 
     if (apiPath === '/api/earthquakes/latest') {
       const latest = await getLatestEarthquake();
-      return successResponse('BMKG TEWS', enrichLatestEarthquake(latest), 25);
+      return successResponse('BMKG TEWS', enrichLatestEarthquake(latest), 25, true);
     }
 
     if (apiPath === '/api/earthquakes/recent') {
@@ -195,7 +211,8 @@ export default async function handler(req: Request): Promise<Response> {
       return successResponse(
         'BMKG TEWS',
         { total: all.length, count: filtered.length, filters, items: filtered },
-        25
+        25,
+        true
       );
     }
 
@@ -206,7 +223,8 @@ export default async function handler(req: Request): Promise<Response> {
       return successResponse(
         'BMKG TEWS',
         { total: all.length, count: filtered.length, filters, items: filtered },
-        25
+        25,
+        true
       );
     }
 
@@ -217,24 +235,32 @@ export default async function handler(req: Request): Promise<Response> {
         getFeltEarthquakes(),
       ]);
 
-      if (latestRes.status === 'rejected') {
+      const recentRaw = recentRes.status === 'fulfilled' ? recentRes.value : [];
+      const feltRaw = feltRes.status === 'fulfilled' ? feltRes.value : [];
+
+      let latestValue;
+      if (latestRes.status === 'fulfilled') {
+        latestValue = latestRes.value;
+      } else if (feltRaw[0] || recentRaw[0]) {
+        // Latest endpoint is down: use the newest felt/recent quake instead of failing
+        latestValue = promoteListItemToLatest(feltRaw[0] || recentRaw[0]);
+      } else {
         throw latestRes.reason;
       }
 
-      const recent =
-        recentRes.status === 'fulfilled' ? recentRes.value.map(enrichListEarthquake) : [];
-      const felt =
-        feltRes.status === 'fulfilled' ? feltRes.value.map(enrichListEarthquake) : [];
+      const recent = recentRaw.map(enrichListEarthquake);
+      const felt = feltRaw.map(enrichListEarthquake);
 
       return successResponse(
         'BMKG TEWS',
         {
           counts: { recent: recent.length, felt: felt.length },
-          latest: enrichLatestEarthquake(latestRes.value),
+          latest: enrichLatestEarthquake(latestValue),
           recent,
           felt,
         },
-        25
+        25,
+        true
       );
     }
 

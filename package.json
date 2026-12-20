@@ -11,6 +11,7 @@
     "start": "node server.ts"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.15",
     "@tanstack/react-table": "^9.3.1",
     "@types/express": "^5.0.6",
     "express": "^5.3.0",
