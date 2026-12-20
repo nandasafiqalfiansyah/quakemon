@@ -87,10 +87,10 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /^https:\/\/data\.bmkg\.go\.id\/DataMKG\/TEWS\/.*/i,
+            urlPattern: /^https:\/\/www\.bmkg\.go\.id\/publik\/gempa.*/i,
             handler: 'NetworkFirst',
             options: {
-              cacheName: 'bmkg-tews-cache',
+              cacheName: 'bmkg-publik-cache',
               networkTimeoutSeconds: 6,
               expiration: {
                 maxEntries: 20,

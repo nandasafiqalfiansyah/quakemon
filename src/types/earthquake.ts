@@ -27,9 +27,51 @@ export interface RecentEarthquake {
   Dirasakan?: string;
 }
 
+export interface LatestEarthquakeJson {
+  Tanggal?: string;
+  Jam?: string;
+  DateTime?: string;
+  Coordinates?: string;
+  coordinates?: string;
+  Lintang?: string;
+  Bujur?: string;
+  Magnitude?: string;
+  Kedalaman?: string;
+  Wilayah?: string;
+  Potensi?: string;
+  Dirasakan?: string;
+  Shakemap?: string;
+}
+
+export interface LatestEarthquakeResponse {
+  Infogempa?: {
+    gempa?: LatestEarthquakeJson;
+  };
+}
+
 export interface RecentEarthquakeData {
   Infogempa?: {
     gempa?: RecentEarthquake[];
+  };
+}
+
+export function normalizeLatestEarthquake(
+  gempa?: LatestEarthquakeJson | null
+): EarthquakeData | null {
+  if (!gempa) return null;
+  return {
+    Tanggal: (gempa.Tanggal || '').trim(),
+    Jam: (gempa.Jam || '').trim(),
+    DateTime: (gempa.DateTime || '').trim(),
+    coordinates: (gempa.Coordinates || gempa.coordinates || '').trim(),
+    Lintang: (gempa.Lintang || '').trim(),
+    Bujur: (gempa.Bujur || '').trim(),
+    Magnitude: (gempa.Magnitude || '').trim(),
+    Kedalaman: (gempa.Kedalaman || '').trim(),
+    Wilayah: (gempa.Wilayah || '').trim(),
+    Potensi: (gempa.Potensi || '').trim(),
+    Dirasakan: (gempa.Dirasakan || '').trim(),
+    Shakemap: (gempa.Shakemap || '').trim(),
   };
 }
 
@@ -150,9 +192,19 @@ export function getGoogleMapsUrl(coordinates?: string) {
   return `https://www.google.com/maps?q=${encodeURIComponent(`${lat},${lng}`)}`;
 }
 
+export function getShakemapCandidates(shakemap?: string): string[] {
+  if (!shakemap) return [];
+  const clean = shakemap.trim();
+  if (!clean) return [];
+  if (/^https?:\/\//i.test(clean)) return [clean];
+  return [
+    `https://cdn.bmkg.go.id/${clean}`,
+    `https://static.bmkg.go.id/${clean}`,
+  ];
+}
+
 export function getShakemapUrl(shakemap?: string) {
-  if (!shakemap) return null;
-  return `https://data.bmkg.go.id/DataMKG/TEWS/${shakemap}`;
+  return getShakemapCandidates(shakemap)[0] || null;
 }
 
 export function splitDepthValue(depth?: string) {

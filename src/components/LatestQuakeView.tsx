@@ -12,7 +12,7 @@ import {
   formatDateTime,
   getGoogleMapsUrl,
   getMagnitudeMeta,
-  getShakemapUrl,
+  getShakemapCandidates,
   isTsunamiWarning,
   parseCoordinates,
   splitDepthValue,
@@ -68,20 +68,31 @@ export function LatestQuakeSkeleton() {
 }
 
 export const LatestQuakeView: React.FC<LatestQuakeViewProps> = ({ earthquake }) => {
+  const [shakemapIndex, setShakemapIndex] = useState(0);
   const [imageError, setImageError] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const magnitudeMeta = getMagnitudeMeta(earthquake.Magnitude);
   const dateTime = formatDateTime(earthquake.Tanggal, earthquake.Jam, earthquake.DateTime);
-  const shakemapUrl = getShakemapUrl(earthquake.Shakemap);
+  const shakemapCandidates = getShakemapCandidates(earthquake.Shakemap);
+  const shakemapUrl = shakemapCandidates[shakemapIndex] || null;
   const coords = parseCoordinates(earthquake.coordinates);
   const mapsUrl = getGoogleMapsUrl(earthquake.coordinates);
   const depth = splitDepthValue(earthquake.Kedalaman);
   const tsunamiRisk = isTsunamiWarning(earthquake.Potensi);
 
   useEffect(() => {
+    setShakemapIndex(0);
     setImageError(false);
-  }, [shakemapUrl]);
+  }, [earthquake.Shakemap]);
+
+  const handleShakemapError = () => {
+    if (shakemapIndex + 1 < shakemapCandidates.length) {
+      setShakemapIndex((idx) => idx + 1);
+    } else {
+      setImageError(true);
+    }
+  };
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -262,7 +273,7 @@ export const LatestQuakeView: React.FC<LatestQuakeViewProps> = ({ earthquake }) 
                   src={shakemapUrl}
                   alt={`Peta guncangan gempa M ${earthquake.Magnitude} di ${earthquake.Wilayah}`}
                   referrerPolicy="no-referrer"
-                  onError={() => setImageError(true)}
+                  onError={handleShakemapError}
                   className="w-full max-h-[380px] lg:max-h-[420px] object-contain rounded-lg transition-opacity duration-200 group-hover:opacity-95"
                 />
               </button>

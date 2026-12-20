@@ -11,9 +11,10 @@ import {
 } from 'lucide-react';
 import {
   EarthquakeData,
+  LatestEarthquakeResponse,
   RecentEarthquake,
   RecentEarthquakeData,
-  parseXMLData,
+  normalizeLatestEarthquake,
 } from './types/earthquake';
 import { LatestQuakeSkeleton, LatestQuakeView } from './components/LatestQuakeView';
 import { QuakeListView } from './components/QuakeListView';
@@ -201,24 +202,17 @@ function App() {
       }
 
       const [latestResult, recentResult, feltResult] = await Promise.allSettled([
-        fetch('https://data.bmkg.go.id/DataMKG/TEWS/autogempa.xml', {
-          method: 'GET',
-          headers: { Accept: 'application/xml, text/xml' },
-          cache: 'no-cache',
-        }).then(async (res) => {
+        fetch('https://www.bmkg.go.id/publik/gempa').then(async (res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return parseXMLData(await res.text());
+          const data: LatestEarthquakeResponse = await res.json();
+          return normalizeLatestEarthquake(data.Infogempa?.gempa);
         }),
-        fetch('https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json', {
-          cache: 'no-cache',
-        }).then(async (res) => {
+        fetch('https://www.bmkg.go.id/publik/gempa/m5').then(async (res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data: RecentEarthquakeData = await res.json();
           return data.Infogempa?.gempa?.slice(0, 15) || [];
         }),
-        fetch('https://data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json', {
-          cache: 'no-cache',
-        }).then(async (res) => {
+        fetch('https://www.bmkg.go.id/publik/gempa/dirasakan').then(async (res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data: RecentEarthquakeData = await res.json();
           return data.Infogempa?.gempa?.slice(0, 15) || [];

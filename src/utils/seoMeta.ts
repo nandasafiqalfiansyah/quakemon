@@ -104,7 +104,7 @@ export function buildArticleJsonLd(article: BlogArticle, articleUrl: string) {
         },
         keywords: article.keywords.join(', '),
         ...(article.shakemapUrl ? { image: [article.shakemapUrl] } : {}),
-        isBasedOn: 'https://data.bmkg.go.id/DataMKG/TEWS/',
+        isBasedOn: 'https://www.bmkg.go.id/publik/gempa',
       },
       {
         '@type': 'FAQPage',
