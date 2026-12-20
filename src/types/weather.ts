@@ -168,9 +168,12 @@ export async function fetchWeatherForecast(location: WeatherLocation): Promise<W
     forecast_days: '5',
   });
 
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, {
-    cache: 'no-cache',
-  });
+  const fetchInit: RequestInit = {};
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    fetchInit.signal = AbortSignal.timeout(9000);
+  }
+
+  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, fetchInit);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }

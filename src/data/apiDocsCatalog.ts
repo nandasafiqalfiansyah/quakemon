@@ -82,8 +82,8 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/api/earthquakes/latest',
     summary: 'Gempa Bumi Terbaru',
     description:
-      'Mengambil data gempa bumi terbaru dari BMKG (autogempa.xml) beserta metadata magnitudo, klasifikasi kedalaman, status potensi tsunami, koordinat peta, dan URL shakemap resmi.',
-    source: 'BMKG TEWS (autogempa.xml)',
+      'Mengambil data gempa bumi terbaru dari BMKG (/publik/gempa) beserta metadata magnitudo, klasifikasi kedalaman, status potensi tsunami, koordinat peta, dan URL shakemap resmi.',
+    source: 'BMKG TEWS (/publik/gempa)',
     cacheTtlSeconds: 25,
     parameters: [],
     exampleResponse: {
@@ -100,7 +100,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         Potensi: 'Tidak berpotensi tsunami',
         tsunamiWarning: false,
         magnitudeMeta: { level: 'moderate', label: 'Gempa Sedang', shortLabel: 'Sedang' },
-        shakemapUrl: 'https://data.bmkg.go.id/DataMKG/TEWS/20261129114210.mmi.jpg',
+        shakemapUrl: 'https://cdn.bmkg.go.id/20261129114210.mmi.jpg',
         mapsUrl: 'https://www.google.com/maps?q=-1.75,138.95',
       },
     },
@@ -115,7 +115,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     summary: 'Daftar Gempa M≥5.0 Terbaru',
     description:
       'Mengembalikan hingga 15 gempa bumi terkini dengan magnitudo ≥ 5.0 dari BMKG. Mendukung filter tingkat magnitudo, pencarian wilayah, dan batas jumlah data.',
-    source: 'BMKG TEWS (gempaterkini.json)',
+    source: 'BMKG TEWS (/publik/gempa/m5)',
     cacheTtlSeconds: 25,
     parameters: [
       {
@@ -178,7 +178,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     summary: 'Daftar Gempa Dirasakan (MMI)',
     description:
       'Mengembalikan hingga 15 kejadian gempa bumi terbaru yang dirasakan masyarakat di Indonesia lengkap dengan laporan skala intensitas MMI.',
-    source: 'BMKG TEWS (gempadirasakan.json)',
+    source: 'BMKG TEWS (/publik/gempa/dirasakan)',
     cacheTtlSeconds: 25,
     parameters: [
       {

@@ -11,11 +11,12 @@ import {
 } from 'lucide-react';
 import {
   EarthquakeData,
-  LatestEarthquakeResponse,
   RecentEarthquake,
-  RecentEarthquakeData,
-  normalizeLatestEarthquake,
 } from './types/earthquake';
+import {
+  fetchEarthquakeSummaryClient,
+  fetchWeatherClient,
+} from './utils/clientApi';
 import { LatestQuakeSkeleton, LatestQuakeView } from './components/LatestQuakeView';
 import { QuakeListView } from './components/QuakeListView';
 import { WeatherView } from './components/WeatherView';
@@ -49,7 +50,6 @@ import {
   PRESET_CITIES,
   WeatherData,
   WeatherLocation,
-  fetchWeatherForecast,
   getWmoInfo,
 } from './types/weather';
 
@@ -201,31 +201,13 @@ function App() {
         setError(null);
       }
 
-      const [latestResult, recentResult, feltResult] = await Promise.allSettled([
-        fetch('https://www.bmkg.go.id/publik/gempa').then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data: LatestEarthquakeResponse = await res.json();
-          return normalizeLatestEarthquake(data.Infogempa?.gempa);
-        }),
-        fetch('https://www.bmkg.go.id/publik/gempa/m5').then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data: RecentEarthquakeData = await res.json();
-          return data.Infogempa?.gempa?.slice(0, 15) || [];
-        }),
-        fetch('https://www.bmkg.go.id/publik/gempa/dirasakan').then(async (res) => {
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data: RecentEarthquakeData = await res.json();
-          return data.Infogempa?.gempa?.slice(0, 15) || [];
-        }),
-      ]);
-
-      if (latestResult.status === 'rejected') {
-        throw latestResult.reason;
-      }
-
-      const parsedLatest = latestResult.value;
-      const newRecent = recentResult.status === 'fulfilled' ? recentResult.value : [];
-      const newFelt = feltResult.status === 'fulfilled' ? feltResult.value : [];
+      const {
+        latest: parsedLatest,
+        recent: newRecent,
+        felt: newFelt,
+        hasRecent,
+        hasFelt,
+      } = await fetchEarthquakeSummaryClient();
 
       const newHash = generateDataHash(parsedLatest, newRecent, newFelt);
       const newestFelt = newFelt[0];
@@ -263,10 +245,10 @@ function App() {
       if (parsedLatest) {
         setLatestEarthquake(parsedLatest);
       }
-      if (recentResult.status === 'fulfilled') {
+      if (hasRecent) {
         setRecentEarthquakes(newRecent);
       }
-      if (feltResult.status === 'fulfilled') {
+      if (hasFelt) {
         setFeltEarthquakes(newFelt);
       }
 
@@ -573,7 +555,7 @@ function App() {
 
     const pollWeather = async () => {
       try {
-        const data = await fetchWeatherForecast(getSavedLocation());
+        const data = await fetchWeatherClient(getSavedLocation());
         setLatestWeather(data);
         const alert = evaluateWeatherAlert(data);
         if (alert && alert.key !== lastWeatherAlertKeyRef.current) {
@@ -628,7 +610,7 @@ function App() {
       try {
         const saved = localStorage.getItem('quakemon_weather_location');
         const loc: WeatherLocation = saved ? JSON.parse(saved) : PRESET_CITIES[0];
-        weatherSample = await fetchWeatherForecast(loc);
+        weatherSample = await fetchWeatherClient(loc);
         setLatestWeather(weatherSample);
       } catch {
         // Fallback below

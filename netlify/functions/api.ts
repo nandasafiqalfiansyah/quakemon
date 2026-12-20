@@ -38,6 +38,7 @@ function jsonResponse(
       'X-Content-Type-Options': 'nosniff',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
+      'Access-Control-Allow-Headers': 'Accept, Content-Type, Cache-Control',
     },
   });
 }
@@ -58,11 +59,12 @@ function successResponse(source: string, data: unknown, maxAgeSeconds = 25): Res
 }
 
 function normalizeApiPath(pathname: string): string {
-  if (pathname.startsWith('/.netlify/functions/api')) {
-    const rest = pathname.slice('/.netlify/functions/api'.length);
-    return rest ? `/api${rest.startsWith('/') ? rest : `/${rest}`}` : '/api';
+  let normalized = pathname;
+  if (normalized.startsWith('/.netlify/functions/api')) {
+    const rest = normalized.slice('/.netlify/functions/api'.length);
+    normalized = rest ? `/api${rest.startsWith('/') ? rest : `/${rest}`}` : '/api';
   }
-  return pathname.replace(/\/+$/, '') || '/api';
+  return normalized.replace(/\/+$/, '') || '/api';
 }
 
 function scopedDocsResponse(req: Request, origin: string, scope: ApiDocScope): Response {
@@ -89,6 +91,7 @@ export default async function handler(req: Request): Promise<Response> {
       headers: {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, OPTIONS',
+        'Access-Control-Allow-Headers': 'Accept, Content-Type, Cache-Control',
       },
     });
   }

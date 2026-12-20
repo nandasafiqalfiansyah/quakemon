@@ -19,11 +19,10 @@ import {
   WeatherData,
   WeatherIconKind,
   WeatherLocation,
-  fetchWeatherForecast,
   getWindCompass,
   getWmoInfo,
-  searchIndonesianCities,
 } from '../types/weather';
+import { fetchWeatherClient, searchCitiesClient } from '../utils/clientApi';
 
 interface WeatherViewProps {
   refreshSignal: number;
@@ -147,7 +146,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
       setLoading(true);
       setError(null);
       try {
-        const data = await fetchWeatherForecast(loc);
+        const data = await fetchWeatherClient(loc);
         setWeather(data);
         onUpdated?.(data.fetchedAt);
         onWeatherLoaded?.(data);
@@ -186,7 +185,7 @@ export const WeatherView: React.FC<WeatherViewProps> = ({
     setIsSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const results = await searchIndonesianCities(trimmed);
+        const results = await searchCitiesClient(trimmed);
         if (!cancelled) {
           setSearchResults(results);
           setDropdownOpen(true);

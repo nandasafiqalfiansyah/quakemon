@@ -36,9 +36,16 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 function getRequestOrigin(req: Request): string {
   const protoHeader = req.headers['x-forwarded-proto'];
-  const proto = typeof protoHeader === 'string' ? protoHeader.split(',')[0].trim() : req.protocol;
-  const host = req.headers['x-forwarded-host'] || req.headers.host || `localhost:${PORT}`;
-  return `${proto}://${Array.isArray(host) ? host[0] : host}`;
+  const rawProto =
+    typeof protoHeader === 'string' ? protoHeader.split(',')[0].trim().toLowerCase() : req.protocol;
+  const proto = rawProto === 'https' ? 'https' : 'http';
+  const rawHostHeader = req.headers['x-forwarded-host'] || req.headers.host;
+  const rawHost = Array.isArray(rawHostHeader) ? rawHostHeader[0] : rawHostHeader || '';
+  const firstHost = rawHost.split(',')[0].trim();
+  const safeHost = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(firstHost)
+    ? firstHost
+    : `localhost:${PORT}`;
+  return `${proto}://${safeHost}`;
 }
 
 function sendSuccess(
@@ -65,11 +72,16 @@ async function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', true);
 
-  // Baseline security headers for API responses
-  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+  // Baseline security & CORS headers for public read-only API responses
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type, Cache-Control');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
     next();
   });
 
@@ -449,7 +461,7 @@ async function createApp() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
+    app.get('/{*splat}', (_req: Request, res: Response) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
