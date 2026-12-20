@@ -112,6 +112,22 @@ async function fetchJsonFromSameOriginApi<T>(path: string, timeoutMs = 12000): P
   }
 }
 
+/** Resolves with the first promise that fulfils; rejects only when all reject. */
+function firstSuccessful<T>(promises: Promise<T>[]): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let pending = promises.length;
+    let lastError: unknown = new Error('No requests');
+    if (pending === 0) reject(lastError);
+    promises.forEach((p) =>
+      p.then(resolve, (err) => {
+        lastError = err;
+        pending -= 1;
+        if (pending === 0) reject(lastError);
+      })
+    );
+  });
+}
+
 async function fetchLatestDirectFromBmkg(): Promise<EarthquakeData> {
   const jsonUrls = [
     'https://www.bmkg.go.id/publik/gempa',
@@ -119,19 +135,20 @@ async function fetchLatestDirectFromBmkg(): Promise<EarthquakeData> {
   ];
 
   let lastError: unknown = new Error('BMKG JSON endpoints unavailable');
-  for (const url of jsonUrls) {
-    try {
-      const res = await fetch(url, buildTimeoutInit(10000));
-      if (!res.ok) {
-        lastError = new Error(`HTTP ${res.status}`);
-        continue;
-      }
-      const data: LatestEarthquakeResponse = await res.json();
-      const normalized = normalizeLatestEarthquake(data.Infogempa?.gempa);
-      if (normalized) return normalized;
-    } catch (err) {
-      lastError = err;
-    }
+  // Try both mirrors at once instead of waiting for one to time out first
+  try {
+    return await firstSuccessful(
+      jsonUrls.map(async (url) => {
+        const res = await fetch(url, buildTimeoutInit(10000));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data: LatestEarthquakeResponse = await res.json();
+        const normalized = normalizeLatestEarthquake(data.Infogempa?.gempa);
+        if (!normalized) throw new Error('Empty BMKG response');
+        return normalized;
+      })
+    );
+  } catch (err) {
+    lastError = err;
   }
 
   // Fallback to BMKG XML endpoint
@@ -195,7 +212,10 @@ export interface EarthquakeSummaryClientResult {
 
 export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryClientResult> {
   // 1. Prefer same-origin backend API (/api/earthquakes/summary) to avoid browser CORS/network blocks
-  const apiData = await fetchJsonFromSameOriginApi<ApiEarthquakeSummary>('/api/earthquakes/summary');
+  const apiData = await fetchJsonFromSameOriginApi<ApiEarthquakeSummary>(
+    '/api/earthquakes/summary',
+    20000
+  );
   if (apiData?.latest) {
     const normalizedLatest = normalizeLatestEarthquake(apiData.latest);
     if (normalizedLatest) {
