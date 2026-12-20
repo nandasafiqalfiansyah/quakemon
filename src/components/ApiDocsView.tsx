@@ -16,6 +16,7 @@ import {
   ApiEndpointDoc,
   getEndpointsByScope,
 } from '../data/apiDocsCatalog';
+import { executeApiEndpointFallback } from '../utils/clientApi';
 
 type FilterCategory = 'all' | ApiCategoryId;
 type SnippetTab = 'curl' | 'fetch';
@@ -74,6 +75,7 @@ export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
     status: number;
     durationMs: number;
     body: string;
+    sourceMode: 'live' | 'fallback';
   } | null>(null);
   const [liveError, setLiveError] = useState<string | null>(null);
 
@@ -151,41 +153,77 @@ export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
     setLiveError(null);
     const start = performance.now();
 
-    try {
-      const res = await fetch(relativeRequestUrl, {
-        credentials: 'same-origin',
+    const tryLiveApi = async (credentials: RequestCredentials) => {
+      const init: RequestInit = {
+        credentials,
+        cache: 'no-store',
         headers: { Accept: 'application/json' },
-      });
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        init.signal = AbortSignal.timeout(9000);
+      }
+      const res = await fetch(relativeRequestUrl, init);
       const contentType = res.headers.get('content-type') || '';
       const text = await res.text();
-      const durationMs = Math.round(performance.now() - start);
-
-      if (!contentType.includes('application/json') && text.trim().startsWith('<')) {
-        setLiveError(
-          'Endpoint mengembalikan HTML alih-alih JSON. Pastikan deploy Netlify terhubung lewat Git (bukan upload folder dist manual) agar Netlify Functions aktif.'
-        );
-        return;
+      if (!contentType.toLowerCase().includes('json') && text.trim().startsWith('<')) {
+        return null;
       }
-
       let formatted = text;
       try {
         formatted = JSON.stringify(JSON.parse(text), null, 2);
       } catch {
         // Keep raw text if not JSON
       }
+      return { status: res.status, body: formatted };
+    };
 
+    try {
+      let livePayload: { status: number; body: string } | null = null;
+
+      try {
+        livePayload = await tryLiveApi('same-origin');
+      } catch {
+        // Retry once without credentials/cookies (bypasses strict browser cookie/SW quirks)
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        try {
+          livePayload = await tryLiveApi('omit');
+        } catch {
+          livePayload = null;
+        }
+      }
+
+      if (livePayload) {
+        setLiveResult({
+          endpointId: activeEndpoint.id,
+          url: fullRequestUrl,
+          status: livePayload.status,
+          durationMs: Math.round(performance.now() - start),
+          body: livePayload.body,
+          sourceMode: 'live',
+        });
+        return;
+      }
+
+      // Automatic live client fallback (Netlify Edge Proxy -> direct BMKG / Open-Meteo -> cache)
+      const fallback = await executeApiEndpointFallback(
+        activeEndpoint.id,
+        activeParamValues,
+        origin,
+        docScope
+      );
       setLiveResult({
         endpointId: activeEndpoint.id,
         url: fullRequestUrl,
-        status: res.status,
-        durationMs,
-        body: formatted,
+        status: fallback.status,
+        durationMs: Math.round(performance.now() - start),
+        body: JSON.stringify(fallback.body, null, 2),
+        sourceMode: 'fallback',
       });
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : '';
       setLiveError(
         rawMsg === 'Failed to fetch'
-          ? 'Gagal terhubung ke endpoint API (Failed to fetch). Pastikan koneksi internet aktif dan Netlify Functions sudah ter-deploy.'
+          ? 'Tidak dapat terhubung ke API maupun layanan sumber. Periksa koneksi internet Anda atau coba buka URL endpoint langsung di tab baru.'
           : rawMsg || 'Gagal menghubungi server API.'
       );
     } finally {
@@ -404,23 +442,34 @@ export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
                 </code>
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleCopy(`path-${activeEndpoint.id}`, fullRequestUrl)}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white shrink-0"
-              >
-                {copiedKey === `path-${activeEndpoint.id}` ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>Tersalin</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Salin URL</span>
-                  </>
-                )}
-              </button>
+              <div className="flex items-center gap-3 shrink-0">
+                <a
+                  href={fullRequestUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Buka</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => handleCopy(`path-${activeEndpoint.id}`, fullRequestUrl)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white"
+                >
+                  {copiedKey === `path-${activeEndpoint.id}` ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span>Tersalin</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Salin URL</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed pt-1">
@@ -536,6 +585,14 @@ export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
                     <span className="text-slate-500 dark:text-slate-400">
                       {activeLiveResult.durationMs} ms
                     </span>
+                    {activeLiveResult.sourceMode === 'fallback' && (
+                      <>
+                        <span className="text-slate-300 dark:text-slate-700">·</span>
+                        <span className="text-amber-700 dark:text-amber-400">
+                          Fallback langsung
+                        </span>
+                      </>
+                    )}
                   </div>
                   <button
                     type="button"
