@@ -13,7 +13,27 @@ const isEmbeddedIframe = (() => {
 })();
 
 if (import.meta.env.PROD && !isEmbeddedIframe) {
-  registerSW({ immediate: true });
+  if ('serviceWorker' in navigator) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloadingForNewSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloadingForNewSw) {
+        reloadingForNewSw = true;
+        window.location.reload();
+      }
+    });
+  }
+
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_swUrl, registration) {
+      if (registration) {
+        registration.update().catch(() => {
+          // Ignore transient SW update check errors
+        });
+      }
+    },
+  });
 } else if ('serviceWorker' in navigator) {
   navigator.serviceWorker
     .getRegistrations()
