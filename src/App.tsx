@@ -207,6 +207,7 @@ function App() {
         felt: newFelt,
         hasRecent,
         hasFelt,
+        fromCache,
       } = await fetchEarthquakeSummaryClient();
 
       const newHash = generateDataHash(parsedLatest, newRecent, newFelt);
@@ -256,7 +257,10 @@ function App() {
       hasLoadedOnceRef.current = true;
       setLastUpdated(new Date());
 
-      if (!silent) {
+      if (fromCache && !silent) {
+        setError('Menampilkan data tersimpan terakhir karena server BMKG sedang sulit dijangkau.');
+      } else if (!silent) {
+        setError(null);
         setHasNewData(false);
       }
     } catch (err) {

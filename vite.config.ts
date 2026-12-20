@@ -62,10 +62,6 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/\.netlify\//],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname === '/api' || url.pathname.startsWith('/api/'),
-            handler: 'NetworkOnly',
-          },
-          {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
             options: {
@@ -93,41 +89,10 @@ export default defineConfig({
               },
             },
           },
-          {
-            urlPattern: /^https:\/\/www\.bmkg\.go\.id\/publik\/gempa.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'bmkg-publik-cache',
-              networkTimeoutSeconds: 6,
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 60 * 60 * 24,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/(api|geocoding-api)\.open-meteo\.com\/.*/i,
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'open-meteo-cache',
-              networkTimeoutSeconds: 6,
-              expiration: {
-                maxEntries: 30,
-                maxAgeSeconds: 60 * 60 * 6,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
         ],
       },
       devOptions: {
-        enabled: true,
-        type: 'module',
+        enabled: false,
       },
     }),
   ],

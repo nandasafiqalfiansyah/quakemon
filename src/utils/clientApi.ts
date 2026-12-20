@@ -4,6 +4,7 @@ import {
   RecentEarthquake,
   RecentEarthquakeData,
   normalizeLatestEarthquake,
+  parseXMLData,
 } from '../types/earthquake';
 import {
   WeatherData,
@@ -36,16 +37,63 @@ interface ApiWeatherCitiesPayload {
   cities?: WeatherLocation[];
 }
 
-async function fetchJsonFromSameOriginApi<T>(path: string, timeoutMs = 9000): Promise<T | null> {
-  try {
-    const init: RequestInit = {
-      headers: { Accept: 'application/json' },
-    };
-    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-      init.signal = AbortSignal.timeout(timeoutMs);
-    }
+const QUAKE_CACHE_KEY = 'quakemon_last_quake_summary_v1';
 
-    const res = await fetch(path, init);
+interface StoredQuakeSummary {
+  latest: EarthquakeData;
+  recent: RecentEarthquake[];
+  felt: RecentEarthquake[];
+  savedAt: string;
+}
+
+function saveQuakeCache(latest: EarthquakeData, recent: RecentEarthquake[], felt: RecentEarthquake[]) {
+  try {
+    const payload: StoredQuakeSummary = {
+      latest,
+      recent,
+      felt,
+      savedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(QUAKE_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
+
+function loadQuakeCache(): StoredQuakeSummary | null {
+  try {
+    const raw = localStorage.getItem(QUAKE_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredQuakeSummary>;
+    if (!parsed.latest || !parsed.latest.Magnitude || !parsed.latest.Wilayah) return null;
+    return {
+      latest: parsed.latest,
+      recent: Array.isArray(parsed.recent) ? parsed.recent : [],
+      felt: Array.isArray(parsed.felt) ? parsed.felt : [],
+      savedAt: typeof parsed.savedAt === 'string' ? parsed.savedAt : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function buildTimeoutInit(timeoutMs: number, extra: RequestInit = {}): RequestInit {
+  const init: RequestInit = { ...extra };
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    init.signal = AbortSignal.timeout(timeoutMs);
+  }
+  return init;
+}
+
+async function fetchJsonFromSameOriginApi<T>(path: string, timeoutMs = 12000): Promise<T | null> {
+  try {
+    const res = await fetch(
+      path,
+      buildTimeoutInit(timeoutMs, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      })
+    );
     if (!res.ok) return null;
 
     const contentType = res.headers.get('content-type') || '';
@@ -64,12 +112,85 @@ async function fetchJsonFromSameOriginApi<T>(path: string, timeoutMs = 9000): Pr
   }
 }
 
+async function fetchLatestDirectFromBmkg(): Promise<EarthquakeData> {
+  const jsonUrls = [
+    'https://www.bmkg.go.id/publik/gempa',
+    'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json',
+  ];
+
+  let lastError: unknown = new Error('BMKG JSON endpoints unavailable');
+  for (const url of jsonUrls) {
+    try {
+      const res = await fetch(url, buildTimeoutInit(10000));
+      if (!res.ok) {
+        lastError = new Error(`HTTP ${res.status}`);
+        continue;
+      }
+      const data: LatestEarthquakeResponse = await res.json();
+      const normalized = normalizeLatestEarthquake(data.Infogempa?.gempa);
+      if (normalized) return normalized;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  // Fallback to BMKG XML endpoint
+  try {
+    const xmlRes = await fetch('https://www.bmkg.go.id/publik/xml/gempa', buildTimeoutInit(10000));
+    if (xmlRes.ok) {
+      const xmlText = await xmlRes.text();
+      const parsed = parseXMLData(xmlText);
+      if (parsed) return parsed;
+    }
+  } catch (err) {
+    lastError = err;
+  }
+
+  throw lastError;
+}
+
+async function fetchListDirectFromBmkg(urls: string[]): Promise<RecentEarthquake[]> {
+  let lastError: unknown = new Error('BMKG list endpoints unavailable');
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, buildTimeoutInit(10000));
+      if (!res.ok) {
+        lastError = new Error(`HTTP ${res.status}`);
+        continue;
+      }
+      const data: RecentEarthquakeData = await res.json();
+      return data.Infogempa?.gempa?.slice(0, 15) || [];
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+function promoteRecentToLatest(item: RecentEarthquake): EarthquakeData {
+  return {
+    Tanggal: item.Tanggal || '',
+    Jam: item.Jam || '',
+    DateTime: item.DateTime || '',
+    coordinates: item.Coordinates || '',
+    Lintang: item.Lintang || '',
+    Bujur: item.Bujur || '',
+    Magnitude: item.Magnitude || '',
+    Kedalaman: item.Kedalaman || '',
+    Wilayah: item.Wilayah || '',
+    Potensi: item.Potensi || 'Tidak terdapat informasi potensi tsunami.',
+    Dirasakan: item.Dirasakan || '',
+    Shakemap: '',
+  };
+}
+
 export interface EarthquakeSummaryClientResult {
   latest: EarthquakeData | null;
   recent: RecentEarthquake[];
   felt: RecentEarthquake[];
   hasRecent: boolean;
   hasFelt: boolean;
+  fromCache?: boolean;
 }
 
 export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryClientResult> {
@@ -78,10 +199,13 @@ export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryC
   if (apiData?.latest) {
     const normalizedLatest = normalizeLatestEarthquake(apiData.latest);
     if (normalizedLatest) {
+      const recent = Array.isArray(apiData.recent) ? apiData.recent : [];
+      const felt = Array.isArray(apiData.felt) ? apiData.felt : [];
+      saveQuakeCache(normalizedLatest, recent, felt);
       return {
         latest: normalizedLatest,
-        recent: Array.isArray(apiData.recent) ? apiData.recent : [],
-        felt: Array.isArray(apiData.felt) ? apiData.felt : [],
+        recent,
+        felt,
         hasRecent: Array.isArray(apiData.recent),
         hasFelt: Array.isArray(apiData.felt),
       };
@@ -90,34 +214,55 @@ export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryC
 
   // 2. Graceful direct fallback to BMKG public endpoints (e.g., static-only hosting)
   const [latestResult, recentResult, feltResult] = await Promise.allSettled([
-    fetch('https://www.bmkg.go.id/publik/gempa').then(async (res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: LatestEarthquakeResponse = await res.json();
-      return normalizeLatestEarthquake(data.Infogempa?.gempa);
-    }),
-    fetch('https://www.bmkg.go.id/publik/gempa/m5').then(async (res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: RecentEarthquakeData = await res.json();
-      return data.Infogempa?.gempa?.slice(0, 15) || [];
-    }),
-    fetch('https://www.bmkg.go.id/publik/gempa/dirasakan').then(async (res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: RecentEarthquakeData = await res.json();
-      return data.Infogempa?.gempa?.slice(0, 15) || [];
-    }),
+    fetchLatestDirectFromBmkg(),
+    fetchListDirectFromBmkg([
+      'https://www.bmkg.go.id/publik/gempa/m5',
+      'https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json',
+    ]),
+    fetchListDirectFromBmkg([
+      'https://www.bmkg.go.id/publik/gempa/dirasakan',
+      'https://data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json',
+    ]),
   ]);
 
-  if (latestResult.status === 'rejected') {
-    throw latestResult.reason;
+  const recent = recentResult.status === 'fulfilled' ? recentResult.value : [];
+  const felt = feltResult.status === 'fulfilled' ? feltResult.value : [];
+  const latest =
+    latestResult.status === 'fulfilled'
+      ? latestResult.value
+      : felt[0]
+        ? promoteRecentToLatest(felt[0])
+        : recent[0]
+          ? promoteRecentToLatest(recent[0])
+          : null;
+
+  if (latest) {
+    saveQuakeCache(latest, recent, felt);
+    return {
+      latest,
+      recent,
+      felt,
+      hasRecent: recentResult.status === 'fulfilled',
+      hasFelt: feltResult.status === 'fulfilled',
+    };
   }
 
-  return {
-    latest: latestResult.value,
-    recent: recentResult.status === 'fulfilled' ? recentResult.value : [],
-    felt: feltResult.status === 'fulfilled' ? feltResult.value : [],
-    hasRecent: recentResult.status === 'fulfilled',
-    hasFelt: feltResult.status === 'fulfilled',
-  };
+  // 3. Last-resort localStorage fallback if user has loaded data previously
+  const cached = loadQuakeCache();
+  if (cached) {
+    return {
+      latest: cached.latest,
+      recent: cached.recent,
+      felt: cached.felt,
+      hasRecent: cached.recent.length > 0,
+      hasFelt: cached.felt.length > 0,
+      fromCache: true,
+    };
+  }
+
+  throw latestResult.status === 'rejected'
+    ? latestResult.reason
+    : new Error('Gagal menghubungi API Quakemon maupun server BMKG.');
 }
 
 export async function fetchWeatherClient(location: WeatherLocation): Promise<WeatherData> {

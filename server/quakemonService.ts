@@ -64,14 +64,30 @@ const BMKG_TTL_MS = 25_000;
 const WEATHER_TTL_MS = 120_000;
 const GEO_TTL_MS = 300_000;
 
-const BMKG_LATEST_JSON_URL = 'https://www.bmkg.go.id/publik/gempa';
-const BMKG_LATEST_XML_URL = 'https://www.bmkg.go.id/publik/xml/gempa';
-const BMKG_RECENT_JSON_URL = 'https://www.bmkg.go.id/publik/gempa/m5';
-const BMKG_FELT_JSON_URL = 'https://www.bmkg.go.id/publik/gempa/dirasakan';
+const BMKG_LATEST_JSON_URLS = [
+  'https://www.bmkg.go.id/publik/gempa',
+  'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json',
+];
+const BMKG_LATEST_XML_URLS = [
+  'https://www.bmkg.go.id/publik/xml/gempa',
+  'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.xml',
+];
+const BMKG_RECENT_JSON_URLS = [
+  'https://www.bmkg.go.id/publik/gempa/m5',
+  'https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json',
+];
+const BMKG_FELT_JSON_URLS = [
+  'https://www.bmkg.go.id/publik/gempa/dirasakan',
+  'https://data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json',
+];
+
+const UPSTREAM_TIMEOUT_MS = 10_000;
 
 const UPSTREAM_HEADERS = {
-  Accept: 'application/json',
-  'User-Agent': 'Mozilla/5.0 (compatible; Quakemon/1.0; +https://ndav.my.id/)',
+  Accept: 'application/json, text/plain, */*',
+  'Accept-Language': 'id-ID,id;q=0.9,en;q=0.8',
+  'User-Agent':
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
 };
 
 export class ApiValidationError extends Error {
@@ -115,40 +131,69 @@ function parseBmkgAutogempaXml(xmlText: string): EarthquakeData | null {
   };
 }
 
+async function fetchJsonWithFallback<T>(urls: string[], label: string): Promise<T> {
+  let lastError: unknown = new Error(`All ${label} endpoints failed`);
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, {
+        headers: UPSTREAM_HEADERS,
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        lastError = new Error(`${label} (${url}) returned HTTP ${res.status}`);
+        continue;
+      }
+      return (await res.json()) as T;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
 export async function getLatestEarthquake(): Promise<EarthquakeData> {
   const cached = getCached<EarthquakeData>('bmkg:latest');
   if (cached) return cached;
 
   try {
-    const res = await fetch(BMKG_LATEST_JSON_URL, {
-      headers: UPSTREAM_HEADERS,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.ok) {
-      const data = (await res.json()) as LatestEarthquakeResponse;
+    try {
+      const data = await fetchJsonWithFallback<LatestEarthquakeResponse>(
+        BMKG_LATEST_JSON_URLS,
+        'BMKG gempa JSON'
+      );
       const normalized = normalizeLatestEarthquake(data.Infogempa?.gempa);
       if (normalized) {
         return setCached('bmkg:latest', normalized, BMKG_TTL_MS);
       }
+    } catch {
+      // Fall through to XML endpoints
     }
 
-    // Fallback to BMKG XML endpoint if JSON endpoint is temporarily unavailable
-    const xmlRes = await fetch(BMKG_LATEST_XML_URL, {
-      headers: {
-        Accept: 'application/xml, text/xml',
-        'User-Agent': UPSTREAM_HEADERS['User-Agent'],
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!xmlRes.ok) {
-      throw new Error(`BMKG gempa endpoint returned HTTP ${res.status} / XML HTTP ${xmlRes.status}`);
+    let lastXmlError: unknown = new Error('BMKG XML endpoints failed');
+    for (const xmlUrl of BMKG_LATEST_XML_URLS) {
+      try {
+        const xmlRes = await fetch(xmlUrl, {
+          headers: {
+            Accept: 'application/xml, text/xml, */*',
+            'Accept-Language': UPSTREAM_HEADERS['Accept-Language'],
+            'User-Agent': UPSTREAM_HEADERS['User-Agent'],
+          },
+          signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        });
+        if (!xmlRes.ok) {
+          lastXmlError = new Error(`BMKG XML (${xmlUrl}) returned HTTP ${xmlRes.status}`);
+          continue;
+        }
+        const xml = await xmlRes.text();
+        const parsed = parseBmkgAutogempaXml(xml);
+        if (parsed) {
+          return setCached('bmkg:latest', parsed, BMKG_TTL_MS);
+        }
+      } catch (err) {
+        lastXmlError = err;
+      }
     }
-    const xml = await xmlRes.text();
-    const parsed = parseBmkgAutogempaXml(xml);
-    if (!parsed) {
-      throw new Error('Failed to parse BMKG gempa XML');
-    }
-    return setCached('bmkg:latest', parsed, BMKG_TTL_MS);
+    throw lastXmlError;
   } catch (err) {
     const stale = getStaleCached<EarthquakeData>('bmkg:latest');
     if (stale) return stale;
@@ -161,14 +206,10 @@ export async function getRecentEarthquakes(): Promise<RecentEarthquake[]> {
   if (cached) return cached;
 
   try {
-    const res = await fetch(BMKG_RECENT_JSON_URL, {
-      headers: UPSTREAM_HEADERS,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) {
-      throw new Error(`BMKG m5 endpoint returned HTTP ${res.status}`);
-    }
-    const data = (await res.json()) as RecentEarthquakeData;
+    const data = await fetchJsonWithFallback<RecentEarthquakeData>(
+      BMKG_RECENT_JSON_URLS,
+      'BMKG m5'
+    );
     const items = data.Infogempa?.gempa?.slice(0, 15) || [];
     return setCached('bmkg:recent', items, BMKG_TTL_MS);
   } catch (err) {
@@ -183,14 +224,10 @@ export async function getFeltEarthquakes(): Promise<RecentEarthquake[]> {
   if (cached) return cached;
 
   try {
-    const res = await fetch(BMKG_FELT_JSON_URL, {
-      headers: UPSTREAM_HEADERS,
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) {
-      throw new Error(`BMKG dirasakan endpoint returned HTTP ${res.status}`);
-    }
-    const data = (await res.json()) as RecentEarthquakeData;
+    const data = await fetchJsonWithFallback<RecentEarthquakeData>(
+      BMKG_FELT_JSON_URLS,
+      'BMKG dirasakan'
+    );
     const items = data.Infogempa?.gempa?.slice(0, 15) || [];
     return setCached('bmkg:felt', items, BMKG_TTL_MS);
   } catch (err) {
