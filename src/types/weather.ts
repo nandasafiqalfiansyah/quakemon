@@ -103,15 +103,24 @@ export function getWindCompass(degrees: number): string {
   return dirs[index];
 }
 
-export async function searchIndonesianCities(query: string): Promise<WeatherLocation[]> {
+export async function searchIndonesianCities(
+  query: string,
+  baseUrl = 'https://geocoding-api.open-meteo.com/v1/search'
+): Promise<WeatherLocation[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-    trimmed
-  )}&count=8&language=id&format=json`;
-  const res = await fetch(url);
+  const url = `${baseUrl}?name=${encodeURIComponent(trimmed)}&count=8&language=id&format=json`;
+  const fetchInit: RequestInit = { headers: { Accept: 'application/json' } };
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    fetchInit.signal = AbortSignal.timeout(7000);
+  }
+  const res = await fetch(url, fetchInit);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('json')) {
+    throw new Error('Unexpected non-JSON geocoding response');
+  }
 
   const json = (await res.json()) as {
     results?: Array<{
@@ -141,7 +150,10 @@ export async function searchIndonesianCities(query: string): Promise<WeatherLoca
   }));
 }
 
-export async function fetchWeatherForecast(location: WeatherLocation): Promise<WeatherData> {
+export async function fetchWeatherForecast(
+  location: WeatherLocation,
+  baseUrl = 'https://api.open-meteo.com/v1/forecast'
+): Promise<WeatherData> {
   const params = new URLSearchParams({
     latitude: String(location.latitude),
     longitude: String(location.longitude),
@@ -168,14 +180,18 @@ export async function fetchWeatherForecast(location: WeatherLocation): Promise<W
     forecast_days: '5',
   });
 
-  const fetchInit: RequestInit = {};
+  const fetchInit: RequestInit = { headers: { Accept: 'application/json' } };
   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    fetchInit.signal = AbortSignal.timeout(9000);
+    fetchInit.signal = AbortSignal.timeout(7000);
   }
 
-  const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, fetchInit);
+  const res = await fetch(`${baseUrl}?${params.toString()}`, fetchInit);
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
+  }
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.toLowerCase().includes('json')) {
+    throw new Error('Unexpected non-JSON weather response');
   }
 
   const json = await res.json();

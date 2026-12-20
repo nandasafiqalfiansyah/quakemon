@@ -8,7 +8,7 @@ export default tseslint.config(
   { ignores: ['dist', 'dev-dist'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
-    files: ['**/*.{ts,tsx}'],
+    files: ['**/*.{ts,tsx,mts}'],
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.browser,
@@ -26,7 +26,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['server.ts', 'server/**/*.ts', 'netlify/**/*.ts'],
+    files: ['server.ts', 'server/**/*.ts', 'netlify/**/*.{ts,mts}'],
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.node,

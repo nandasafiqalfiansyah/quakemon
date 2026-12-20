@@ -153,6 +153,7 @@ export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
 
     try {
       const res = await fetch(relativeRequestUrl, {
+        credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
       const contentType = res.headers.get('content-type') || '';
@@ -161,7 +162,7 @@ export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
 
       if (!contentType.includes('application/json') && text.trim().startsWith('<')) {
         setLiveError(
-          'Endpoint mengembalikan HTML alih-alih JSON. Pastikan backend API (server.ts atau Netlify Functions) aktif.'
+          'Endpoint mengembalikan HTML alih-alih JSON. Pastikan deploy Netlify terhubung lewat Git (bukan upload folder dist manual) agar Netlify Functions aktif.'
         );
         return;
       }
@@ -181,7 +182,12 @@ export const ApiDocsView: React.FC<ApiDocsViewProps> = ({
         body: formatted,
       });
     } catch (err) {
-      setLiveError(err instanceof Error ? err.message : 'Gagal menghubungi server API.');
+      const rawMsg = err instanceof Error ? err.message : '';
+      setLiveError(
+        rawMsg === 'Failed to fetch'
+          ? 'Gagal terhubung ke endpoint API (Failed to fetch). Pastikan koneksi internet aktif dan Netlify Functions sudah ter-deploy.'
+          : rawMsg || 'Gagal menghubungi server API.'
+      );
     } finally {
       setTesting(false);
     }

@@ -1,1 +1,7 @@
+/bmkg-proxy/gempa https://www.bmkg.go.id/publik/gempa 200!
+/bmkg-proxy/xml https://www.bmkg.go.id/publik/xml/gempa 200!
+/bmkg-proxy/m5 https://www.bmkg.go.id/publik/gempa/m5 200!
+/bmkg-proxy/dirasakan https://www.bmkg.go.id/publik/gempa/dirasakan 200!
+/openmeteo-proxy/forecast https://api.open-meteo.com/v1/forecast 200!
+/openmeteo-proxy/search https://geocoding-api.open-meteo.com/v1/search 200!
 /* /index.html 200

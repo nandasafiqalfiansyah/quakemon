@@ -85,86 +85,75 @@ function buildTimeoutInit(timeoutMs: number, extra: RequestInit = {}): RequestIn
   return init;
 }
 
-async function fetchJsonFromSameOriginApi<T>(path: string, timeoutMs = 12000): Promise<T | null> {
+async function fetchJsonSafely<T>(url: string, timeoutMs = 8000, sameOrigin = false): Promise<T | null> {
   try {
     const res = await fetch(
-      path,
+      url,
       buildTimeoutInit(timeoutMs, {
-        credentials: 'same-origin',
+        ...(sameOrigin ? { credentials: 'same-origin' as const } : {}),
         headers: { Accept: 'application/json' },
       })
     );
     if (!res.ok) return null;
 
     const contentType = res.headers.get('content-type') || '';
-    if (!contentType.toLowerCase().includes('application/json')) {
+    if (!contentType.toLowerCase().includes('json')) {
       return null;
     }
 
-    const json = (await res.json()) as ApiEnvelope<T>;
-    if (!json || json.ok !== true || !json.data) {
-      return null;
-    }
-
-    return json.data;
+    return (await res.json()) as T;
   } catch {
     return null;
   }
 }
 
-async function fetchLatestDirectFromBmkg(): Promise<EarthquakeData> {
-  const jsonUrls = [
-    'https://www.bmkg.go.id/publik/gempa',
-    'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json',
-  ];
-
-  let lastError: unknown = new Error('BMKG JSON endpoints unavailable');
-  for (const url of jsonUrls) {
-    try {
-      const res = await fetch(url, buildTimeoutInit(10000));
-      if (!res.ok) {
-        lastError = new Error(`HTTP ${res.status}`);
-        continue;
-      }
-      const data: LatestEarthquakeResponse = await res.json();
-      const normalized = normalizeLatestEarthquake(data.Infogempa?.gempa);
-      if (normalized) return normalized;
-    } catch (err) {
-      lastError = err;
-    }
+async function fetchJsonFromSameOriginApi<T>(path: string, timeoutMs = 8500): Promise<T | null> {
+  const json = await fetchJsonSafely<ApiEnvelope<T>>(path, timeoutMs, true);
+  if (!json || json.ok !== true || !json.data) {
+    return null;
   }
-
-  // Fallback to BMKG XML endpoint
-  try {
-    const xmlRes = await fetch('https://www.bmkg.go.id/publik/xml/gempa', buildTimeoutInit(10000));
-    if (xmlRes.ok) {
-      const xmlText = await xmlRes.text();
-      const parsed = parseXMLData(xmlText);
-      if (parsed) return parsed;
-    }
-  } catch (err) {
-    lastError = err;
-  }
-
-  throw lastError;
+  return json.data;
 }
 
-async function fetchListDirectFromBmkg(urls: string[]): Promise<RecentEarthquake[]> {
-  let lastError: unknown = new Error('BMKG list endpoints unavailable');
-  for (const url of urls) {
+async function fetchLatestFromUrls(jsonUrls: string[], xmlUrls: string[]): Promise<EarthquakeData | null> {
+  for (const url of jsonUrls) {
+    const isSameOrigin = url.startsWith('/');
+    const data = await fetchJsonSafely<LatestEarthquakeResponse>(url, 7500, isSameOrigin);
+    const normalized = normalizeLatestEarthquake(data?.Infogempa?.gempa);
+    if (normalized) return normalized;
+  }
+
+  for (const xmlUrl of xmlUrls) {
     try {
-      const res = await fetch(url, buildTimeoutInit(10000));
-      if (!res.ok) {
-        lastError = new Error(`HTTP ${res.status}`);
+      const res = await fetch(
+        xmlUrl,
+        buildTimeoutInit(7500, xmlUrl.startsWith('/') ? { credentials: 'same-origin' } : {})
+      );
+      if (!res.ok) continue;
+      const contentType = res.headers.get('content-type') || '';
+      const text = await res.text();
+      if (contentType.includes('text/html') || text.trimStart().startsWith('<!doctype html')) {
         continue;
       }
-      const data: RecentEarthquakeData = await res.json();
-      return data.Infogempa?.gempa?.slice(0, 15) || [];
-    } catch (err) {
-      lastError = err;
+      const parsed = parseXMLData(text);
+      if (parsed) return parsed;
+    } catch {
+      // Try next XML URL
     }
   }
-  throw lastError;
+
+  return null;
+}
+
+async function fetchListFromUrls(urls: string[]): Promise<RecentEarthquake[] | null> {
+  for (const url of urls) {
+    const isSameOrigin = url.startsWith('/');
+    const data = await fetchJsonSafely<RecentEarthquakeData>(url, 7500, isSameOrigin);
+    if (data?.Infogempa && Array.isArray(data.Infogempa.gempa)) {
+      return data.Infogempa.gempa.slice(0, 15);
+    }
+  }
+  return null;
 }
 
 function promoteRecentToLatest(item: RecentEarthquake): EarthquakeData {
@@ -194,7 +183,7 @@ export interface EarthquakeSummaryClientResult {
 }
 
 export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryClientResult> {
-  // 1. Prefer same-origin backend API (/api/earthquakes/summary) to avoid browser CORS/network blocks
+  // 1. Same-origin backend API (/api/earthquakes/summary -> Node server.ts or Netlify Function api.mts)
   const apiData = await fetchJsonFromSameOriginApi<ApiEarthquakeSummary>('/api/earthquakes/summary');
   if (apiData?.latest) {
     const normalizedLatest = normalizeLatestEarthquake(apiData.latest);
@@ -212,29 +201,34 @@ export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryC
     }
   }
 
-  // 2. Graceful direct fallback to BMKG public endpoints (e.g., static-only hosting)
-  const [latestResult, recentResult, feltResult] = await Promise.allSettled([
-    fetchLatestDirectFromBmkg(),
-    fetchListDirectFromBmkg([
+  // 2. Netlify CDN Edge Reverse Proxy (/bmkg-proxy/*) + Direct BMKG fallback (JSON & XML)
+  const [latestRes, recentRes, feltRes] = await Promise.all([
+    fetchLatestFromUrls(
+      [
+        '/bmkg-proxy/gempa',
+        'https://www.bmkg.go.id/publik/gempa',
+        'https://data.bmkg.go.id/DataMKG/TEWS/autogempa.json',
+      ],
+      ['/bmkg-proxy/xml', 'https://www.bmkg.go.id/publik/xml/gempa']
+    ),
+    fetchListFromUrls([
+      '/bmkg-proxy/m5',
       'https://www.bmkg.go.id/publik/gempa/m5',
       'https://data.bmkg.go.id/DataMKG/TEWS/gempaterkini.json',
     ]),
-    fetchListDirectFromBmkg([
+    fetchListFromUrls([
+      '/bmkg-proxy/dirasakan',
       'https://www.bmkg.go.id/publik/gempa/dirasakan',
       'https://data.bmkg.go.id/DataMKG/TEWS/gempadirasakan.json',
     ]),
   ]);
 
-  const recent = recentResult.status === 'fulfilled' ? recentResult.value : [];
-  const felt = feltResult.status === 'fulfilled' ? feltResult.value : [];
+  const recent = recentRes ?? [];
+  const felt = feltRes ?? [];
   const latest =
-    latestResult.status === 'fulfilled'
-      ? latestResult.value
-      : felt[0]
-        ? promoteRecentToLatest(felt[0])
-        : recent[0]
-          ? promoteRecentToLatest(recent[0])
-          : null;
+    latestRes ||
+    (felt[0] ? promoteRecentToLatest(felt[0]) : null) ||
+    (recent[0] ? promoteRecentToLatest(recent[0]) : null);
 
   if (latest) {
     saveQuakeCache(latest, recent, felt);
@@ -242,8 +236,8 @@ export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryC
       latest,
       recent,
       felt,
-      hasRecent: recentResult.status === 'fulfilled',
-      hasFelt: feltResult.status === 'fulfilled',
+      hasRecent: recentRes !== null,
+      hasFelt: feltRes !== null,
     };
   }
 
@@ -260,9 +254,7 @@ export async function fetchEarthquakeSummaryClient(): Promise<EarthquakeSummaryC
     };
   }
 
-  throw latestResult.status === 'rejected'
-    ? latestResult.reason
-    : new Error('Gagal menghubungi API Quakemon maupun server BMKG.');
+  throw new Error('Gagal menghubungi API Quakemon maupun server BMKG.');
 }
 
 export async function fetchWeatherClient(location: WeatherLocation): Promise<WeatherData> {
@@ -294,7 +286,14 @@ export async function fetchWeatherClient(location: WeatherLocation): Promise<Wea
     };
   }
 
-  // 2. Fallback to direct Open-Meteo request
+  // 2. Try Netlify CDN Edge Proxy (/openmeteo-proxy/forecast)
+  try {
+    return await fetchWeatherForecast(location, '/openmeteo-proxy/forecast');
+  } catch {
+    // Fall through to direct Open-Meteo
+  }
+
+  // 3. Direct Open-Meteo request
   return fetchWeatherForecast(location);
 }
 
@@ -307,6 +306,12 @@ export async function searchCitiesClient(query: string): Promise<WeatherLocation
   );
   if (apiData && Array.isArray(apiData.cities)) {
     return apiData.cities;
+  }
+
+  try {
+    return await searchIndonesianCities(trimmed, '/openmeteo-proxy/search');
+  } catch {
+    // Fall through to direct Open-Meteo
   }
 
   return searchIndonesianCities(trimmed);

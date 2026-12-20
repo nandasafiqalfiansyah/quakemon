@@ -7,6 +7,42 @@
   node_bundler = "esbuild"
 
 [[redirects]]
+  from = "/bmkg-proxy/gempa"
+  to = "https://www.bmkg.go.id/publik/gempa"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/bmkg-proxy/xml"
+  to = "https://www.bmkg.go.id/publik/xml/gempa"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/bmkg-proxy/m5"
+  to = "https://www.bmkg.go.id/publik/gempa/m5"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/bmkg-proxy/dirasakan"
+  to = "https://www.bmkg.go.id/publik/gempa/dirasakan"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/openmeteo-proxy/forecast"
+  to = "https://api.open-meteo.com/v1/forecast"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/openmeteo-proxy/search"
+  to = "https://geocoding-api.open-meteo.com/v1/search"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

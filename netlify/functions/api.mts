@@ -178,7 +178,7 @@ export default async function handler(req: Request): Promise<Response> {
       return jsonResponse({
         ok: true,
         status: 'healthy',
-        runtime: 'netlify-functions',
+        runtime: 'netlify-functions-v2',
         timestamp: new Date().toISOString(),
       });
     }
